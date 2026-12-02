@@ -1173,6 +1173,14 @@ class SMTP:
                 response = await auth_method(username, password, timeout=timeout)
             except SMTPAuthenticationError as exc:
                 exception = exc
+            except SMTPServerDisconnected as exc:
+                # Some servers (e.g. Gmail, Mailgun) close the connection right
+                # after refusing an attempt. If we already have an auth error,
+                # surface that rather than the disconnect, as nothing is left
+                # to try.
+                if exception is not None:
+                    raise exception from exc
+                raise
             else:
                 # No exception means we're good
                 break
