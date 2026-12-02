@@ -14,7 +14,11 @@ from aiosmtplib.auth import (
     auth_plain_encode,
     auth_xoauth2_encode,
 )
-from aiosmtplib.errors import SMTPAuthenticationError, SMTPException
+from aiosmtplib.errors import (
+    SMTPAuthenticationError,
+    SMTPException,
+    SMTPServerDisconnected,
+)
 from aiosmtplib.response import SMTPResponse
 from aiosmtplib.typing import SMTPStatus
 
@@ -77,6 +81,36 @@ async def test_login_all_methods_fail_raises_error(mock_auth: DummySMTPAuth) -> 
     mock_auth.responses.extend(responses)
     with pytest.raises(SMTPAuthenticationError):
         await mock_auth.login("username", "bogus")
+
+
+async def test_login_disconnect_after_failure_raises_auth_error(
+    mock_auth: DummySMTPAuth,
+) -> None:
+    """
+    Some servers (Gmail, Mailgun) close the connection right after replying
+    with a 535. The next auth method then fails with SMTPServerDisconnected;
+    login() must surface the already received authentication error instead.
+    """
+    mock_auth.server_auth_methods = ["plain", "login"]
+
+    call_count = 0
+
+    async def execute_command(*args: object, **kwargs: object) -> SMTPResponse:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return SMTPResponse(
+                SMTPStatus.auth_failed, "Username and Password not accepted"
+            )
+        raise SMTPServerDisconnected("Unexpected EOF received")
+
+    mock_auth.execute_command = execute_command  # type: ignore[method-assign]
+
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
+        await mock_auth.login("username", "bogus")
+
+    assert excinfo.value.code == SMTPStatus.auth_failed
+    assert isinstance(excinfo.value.__cause__, SMTPServerDisconnected)
 
 
 @pytest.mark.parametrize("username,password", CREDENTIALS, ids=CREDENTIAL_IDS)
