@@ -36,6 +36,11 @@ Changelog
   the server went on to deliver. The timeout now bounds inactivity during the
   upload rather than total upload time, and a stalled upload raises
   ``SMTPTimeoutError``
+- Bugfix: ``login`` now raises the ``SMTPAuthenticationError`` it already
+  received when the server closes the connection after refusing an attempt
+  (as Gmail and Mailgun do after a 535), instead of discarding it and raising
+  ``SMTPServerDisconnected`` from the next method. The disconnect is attached
+  as the error's ``__cause__``
 
 5.1.3
 -----
