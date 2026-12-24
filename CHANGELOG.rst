@@ -1,8 +1,8 @@
 Changelog
 =========
 
-5.1.5 (unreleased)
-------------------
+5.1.5
+-----
 
 - Security: ``starttls`` now always checks the server certificate against a
   hostname when hostname checking is enabled. Previously, if no ``hostname`` was
