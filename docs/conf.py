@@ -172,7 +172,7 @@ texinfo_documents = [
     )
 ]
 
-intersphinx_mapping = {"python": ("https://docs.python.org/3.10", None)}
+intersphinx_mapping = {"python": ("https://docs.python.org/3.11", None)}
 
 html_sidebars = {}
 

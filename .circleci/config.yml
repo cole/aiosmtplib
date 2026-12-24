@@ -88,7 +88,7 @@ jobs:
       python_version:
         type: enum
         description: "uv python version request (t suffix = free-threaded)"
-        enum: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15", "3.14t", "3.15t"]
+        enum: ["3.11", "3.12", "3.13", "3.14", "3.15", "3.14t", "3.15t"]
       event_loop:
         type: enum
         description: "event loop type"
@@ -236,7 +236,7 @@ workflows:
               # uvloop has no wheels for 3.15 or free-threaded builds, so
               # those run asyncio only. 3.13t is skipped because cffi (via
               # trustme) does not support it.
-              python_version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15", "3.14t", "3.15t"]
+              python_version: ["3.11", "3.12", "3.13", "3.14", "3.15", "3.14t", "3.15t"]
           requires:
             - build
       - test:
@@ -246,7 +246,7 @@ workflows:
             alias: "test-cpython-uvloop"
             parameters:
               event_loop: ["uvloop"]
-              python_version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+              python_version: ["3.11", "3.12", "3.13", "3.14"]
           requires:
             - build
             - "test-asyncio-<< matrix.python_version >>"
