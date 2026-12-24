@@ -107,7 +107,7 @@ def flatten_message(
                 compat_policy = compat_policy.clone(cte_type=cte_type)
 
             compat_generator = email.generator.BytesGenerator(
-                messageio, policy=compat_policy
+                messageio, mangle_from_=False, policy=compat_policy
             )
             compat_generator.flatten(message_copy)
 

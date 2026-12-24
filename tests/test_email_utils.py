@@ -178,6 +178,16 @@ def test_flatten_message_utf8_options(
     assert expected_chunk in flat_message
 
 
+@pytest.mark.parametrize("message_class", (Message, EmailMessage))
+def test_flatten_message_does_not_mangle_from_lines(
+    message_class: type[EmailMessage] | type[Message],
+) -> None:
+    message = message_class()
+    message.set_payload("Hello\nFrom now on\n")
+
+    assert b"\nFrom now on" in flatten_message(message)
+
+
 def test_flatten_message_removes_bcc_from_message_text() -> None:
     message = EmailMessage()
     message["Bcc"] = "alice@example.com"

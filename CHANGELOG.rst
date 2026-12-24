@@ -30,6 +30,9 @@ Changelog
   (e.g. on an invalid server certificate), matching ``use_tls``, and closes the
   connection. Previously an ``ssl.SSLError`` was raised, which is not an
   ``SMTPException``; it is now attached as the error's ``__cause__``
+- Bugfix: lines starting with ``From`` in the body of a ``Message`` (or
+  ``MIMEText``, etc) are no longer changed to ``>From``, which altered the content
+  and invalidated any existing signature
 
 5.1.4
 -----
