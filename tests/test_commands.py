@@ -737,9 +737,9 @@ async def test_send_message_compat32_does_not_smuggle_envelope_commands(
 
     async with smtp_client:
         # PyPy's BytesGenerator enforces verify_generated_headers and rejects the
-        # injected newline; CPython's BytesGenerator does not. Either way, no
-        # envelope command may be smuggled.
-        with contextlib.suppress(email.errors.HeaderWriteError):
+        # injected newline; CPython's BytesGenerator does not, but the address
+        # can't be parsed. Either way, no envelope command may be smuggled.
+        with contextlib.suppress(email.errors.HeaderWriteError, ValueError):
             await smtp_client.send_message(message)
 
     for _, args in received_commands:

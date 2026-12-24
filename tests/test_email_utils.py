@@ -392,6 +392,33 @@ def test_extract_recipients_empty_header() -> None:
     assert extract_recipients(message) == []
 
 
+@pytest.mark.parametrize("header", ("", "undisclosed-recipients:;"))
+@pytest.mark.parametrize("header_class", (str, Header))
+def test_extract_addresses_no_addresses(
+    header_class: type[str] | type[Header], header: str
+) -> None:
+    message = Message()
+    message["From"] = header_class(header)
+    message["To"] = header_class(header)
+    message["Bcc"] = "alice@example.com"
+
+    assert extract_sender(message) is None
+    assert extract_recipients(message) == ["alice@example.com"]
+
+
+@pytest.mark.parametrize("header", ("alice@example.com,", "Alice <>"))
+def test_extract_addresses_unparseable_header(header: str) -> None:
+    message = Message()
+    message["From"] = header
+    message["To"] = header
+
+    with pytest.raises(ValueError, match="Unable to parse addresses"):
+        extract_sender(message)
+
+    with pytest.raises(ValueError, match="Unable to parse addresses"):
+        extract_recipients(message)
+
+
 def test_extract_recipients_includes_bcc() -> None:
     message = EmailMessage()
     message["Bcc"] = "alice@example.com"

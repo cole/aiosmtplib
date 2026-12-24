@@ -35,6 +35,10 @@ Changelog
   and invalidated any existing signature
 - Bugfix: ``send_message`` and ``send`` no longer raise ``LookupError`` for a
   ``Message`` parsed from bytes with unencoded non-ASCII address headers
+- Bugfix: address headers in a ``Message`` without any addresses, such as
+  ``undisclosed-recipients:;``, are now ignored by ``send_message`` and ``send``,
+  and those that can't be parsed raise ``ValueError``. Previously both sent an
+  empty address to the server
 
 5.1.4
 -----
