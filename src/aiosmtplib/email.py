@@ -34,6 +34,8 @@ UTF8_CHARSET = email.charset.Charset("utf-8")
 # line of defence against command injection.
 ADDRESS_INJECTION_REGEX = re.compile(r'[\s<>"]')
 QUOTED_LOCAL_PART_REGEX = re.compile(r'^"(?:[^"\\\r\n]|\\.)*"')
+# Stands in for the encoded parts of a header when parsing addresses
+ENCODED_TEXT_PLACEHOLDER = "=?encoded?="
 
 
 def _validate_address(address: str) -> None:
@@ -114,6 +116,39 @@ def flatten_message(
     return flat_message
 
 
+def _extract_header_addresses(header: email.header.Header, /) -> list[str]:
+    """
+    Extract addresses from a (compat32) ``Header`` object.
+
+    In a header made up of several parts, encoded parts can only be display
+    names (RFC 2047 section 5). Their content must not be parsed, as a display
+    name that looks like an address would become an extra recipient.
+
+    :raises ValueError: if the addresses can't be determined unambiguously
+    """
+    parts = [
+        (str(part, encoding=charset or "ascii"), charset)
+        for part, charset in email.header.decode_header(header)
+    ]
+    if len(parts) <= 1:
+        return [parse_address(text) for text, _ in parts]
+
+    header_text = " ".join(
+        text if charset in (None, "us-ascii") else ENCODED_TEXT_PLACEHOLDER
+        for text, charset in parts
+    )
+    addresses = [addr for _, addr in email.utils.getaddresses([header_text])]
+    for address in addresses:
+        if not address or ENCODED_TEXT_PLACEHOLDER in address:
+            raise ValueError(
+                f"Unable to parse addresses from header {str(header)!r}; addresses "
+                "must be in ASCII parts, separated by commas"
+            )
+        _validate_address(address)
+
+    return addresses
+
+
 def extract_addresses(
     header: str | email.headerregistry.AddressHeader | email.header.Header,
     /,
@@ -134,9 +169,7 @@ def extract_addresses(
             else:
                 addresses.append(parse_address(address))
     elif isinstance(header, email.header.Header):
-        for address_bytes, charset in email.header.decode_header(header):
-            address_str = str(address_bytes, encoding=charset or "ascii")
-            addresses.append(parse_address(address_str))
+        addresses.extend(_extract_header_addresses(header))
     else:
         addresses.extend(addr for _, addr in email.utils.getaddresses([header]))
 

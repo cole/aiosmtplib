@@ -11,6 +11,11 @@ Changelog
   host, and a ``ValueError`` is raised when using ``sock`` or ``socket_path``
   without a ``hostname``. ``send`` was not affected, unless ``hostname=None`` was
   passed
+- Security: ``send_message`` and ``send`` no longer treat the display name in a
+  multi-part ``email.header.Header`` as an address. Previously, a display name
+  such as ``attacker@example.com``, added separately from the address, received a
+  copy of the message (or was used as the sender). Headers where the addresses
+  are ambiguous, such as an address in an encoded part, now raise ``ValueError``
 - Bugfix: ``login`` now raises the ``SMTPAuthenticationError`` it already
   received when the server closes the connection after refusing an attempt
   (as Gmail and Mailgun do after a 535), instead of discarding it and raising

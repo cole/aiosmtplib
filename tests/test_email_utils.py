@@ -283,6 +283,93 @@ def test_extract_recipients(
     assert compat32_recipients == expected_recipients
 
 
+def _make_header(*parts: tuple[str, str]) -> Header:
+    header = Header()
+    for text, charset in parts:
+        header.append(text, charset)
+
+    return header
+
+
+@pytest.mark.parametrize(
+    "parts, expected_addresses",
+    (
+        (
+            [("ålice", "utf-8"), ("<alice@example.com>", "ascii")],
+            ["alice@example.com"],
+        ),
+        (
+            [("eve@example.com", "utf-8"), ("<alice@example.com>", "ascii")],
+            ["alice@example.com"],
+        ),
+        (
+            [("eve@example.com, x", "utf-8"), ("<alice@example.com>", "ascii")],
+            ["alice@example.com"],
+        ),
+        (
+            [("<eve@example.com>,", "utf-8"), ("<alice@example.com>", "ascii")],
+            ["alice@example.com"],
+        ),
+        (
+            [("Alice", "ascii"), ("<alice@example.com>", "ascii")],
+            ["alice@example.com"],
+        ),
+        (
+            [
+                ("ålice", "utf-8"),
+                ("<alice@example.com>,", "ascii"),
+                ("Bøb", "iso-8859-1"),
+                ("<bob@example.com>", "ascii"),
+            ],
+            ["alice@example.com", "bob@example.com"],
+        ),
+    ),
+    ids=(
+        "utf8_display_name",
+        "address_display_name",
+        "address_list_display_name",
+        "bracketed_display_name",
+        "ascii_display_name",
+        "multiple_addresses",
+    ),
+)
+def test_extract_addresses_multipart_header(
+    parts: list[tuple[str, str]], expected_addresses: list[str]
+) -> None:
+    message = Message()
+    message["From"] = _make_header(*parts)
+    message["To"] = _make_header(*parts)
+
+    assert extract_sender(message) == expected_addresses[0]
+    assert extract_recipients(message) == expected_addresses
+
+
+@pytest.mark.parametrize(
+    "parts",
+    (
+        [("ålice", "utf-8"), ("<alice@example.com>", "utf-8")],
+        [("ålice <alice@example.com>", "utf-8"), (", bob@example.com", "ascii")],
+        [("eve@example.com", "ascii"), ("<alice@example.com>", "ascii")],
+    ),
+    ids=("encoded_address", "partly_encoded_addresses", "ascii_address_display_name"),
+)
+def test_extract_recipients_ambiguous_multipart_header(
+    parts: list[tuple[str, str]],
+) -> None:
+    message = Message()
+    message["To"] = _make_header(*parts)
+
+    with pytest.raises(ValueError, match="Unable to parse addresses"):
+        extract_recipients(message)
+
+
+def test_extract_recipients_empty_header() -> None:
+    message = Message()
+    message["To"] = Header()
+
+    assert extract_recipients(message) == []
+
+
 def test_extract_recipients_includes_bcc() -> None:
     message = EmailMessage()
     message["Bcc"] = "alice@example.com"
