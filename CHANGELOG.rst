@@ -26,6 +26,10 @@ Changelog
   ``SMTPDataError`` with the server's reply if one was received, and
   ``SMTPServerDisconnected`` otherwise. Previously a ``BrokenPipeError`` could be
   raised, which is not an ``SMTPException``
+- Bugfix: ``starttls`` now raises ``SMTPConnectError`` if TLS negotiation fails
+  (e.g. on an invalid server certificate), matching ``use_tls``, and closes the
+  connection. Previously an ``ssl.SSLError`` was raised, which is not an
+  ``SMTPException``; it is now attached as the error's ``__cause__``
 
 5.1.4
 -----

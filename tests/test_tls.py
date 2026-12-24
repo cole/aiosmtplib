@@ -201,7 +201,7 @@ async def test_starttls_with_invalid_client_cert(
         hostname=hostname, port=smtpd_server_port, start_tls=False, timeout=1.0
     )
     async with smtp_client:
-        with pytest.raises(ssl.SSLError):
+        with pytest.raises(SMTPConnectError):
             await smtp_client.starttls(
                 client_cert=invalid_cert_path,
                 client_key=invalid_key_path,
@@ -248,8 +248,11 @@ async def test_starttls_cert_error(
         timeout=1.0,
     )
     async with smtp_client:
-        with pytest.raises(ssl.SSLError):
+        with pytest.raises(SMTPConnectError) as excinfo:
             await smtp_client.starttls()
+
+        assert isinstance(excinfo.value.__cause__, ssl.SSLCertVerificationError)
+        assert not smtp_client.is_connected
 
 
 @pytest.mark.smtpd_options(tls=False)
@@ -501,5 +504,5 @@ async def test_starttls_default_hostname_is_verified(smtp_client: SMTP) -> None:
         # The server certificate is issued for the bind address, not localhost
         smtp_client.hostname = None
 
-        with pytest.raises(ssl.SSLCertVerificationError, match="localhost"):
+        with pytest.raises(SMTPConnectError, match="localhost"):
             await smtp_client.starttls()

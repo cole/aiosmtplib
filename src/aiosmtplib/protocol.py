@@ -9,6 +9,7 @@ import ssl
 from typing import Any, Callable, TypeVar, cast
 
 from .errors import (
+    SMTPConnectError,
     SMTPDataError,
     SMTPReadTimeoutError,
     SMTPResponseException,
@@ -535,6 +536,10 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             except ConnectionAbortedError as exc:
                 raise SMTPTimeoutError(
                     "Connection aborted while upgrading transport"
+                ) from exc
+            except ssl.SSLError as exc:
+                raise SMTPConnectError(
+                    f"Error upgrading connection to TLS: {exc}"
                 ) from exc
             except ConnectionError as exc:
                 raise SMTPServerDisconnected(

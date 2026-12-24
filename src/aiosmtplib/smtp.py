@@ -1084,6 +1084,7 @@ class SMTP:
         checking is disabled.
 
         :raises SMTPException: server does not support STARTTLS
+        :raises SMTPConnectError: TLS negotiation failed
         :raises SMTPServerDisconnected: connection lost
         :raises ValueError: invalid options provided
         """
@@ -1129,7 +1130,7 @@ class SMTP:
             response = await protocol.start_tls(
                 tls_context, server_hostname=server_hostname, timeout=timeout
             )
-        except (SMTPServerDisconnected, SMTPTimeoutError):
+        except (SMTPConnectError, SMTPServerDisconnected, SMTPTimeoutError):
             self.close()
             raise
         except (SMTPResponseException, asyncio.CancelledError):
