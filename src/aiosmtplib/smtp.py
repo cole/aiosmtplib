@@ -1217,6 +1217,36 @@ class SMTP:
 
         return response
 
+    async def _cancel_auth(
+        self, timeout: float | Literal[Default.token] | None
+    ) -> None:
+        """
+        Cancel an unfinished AUTH exchange (RFC 4954 section 4). Otherwise the
+        server would treat the next command as an answer to its challenge.
+        """
+        try:
+            await self.execute_command(b"*", timeout=timeout)
+        except SMTPException:
+            pass
+
+    async def _check_auth_response(
+        self,
+        response: SMTPResponse,
+        timeout: float | Literal[Default.token] | None,
+    ) -> SMTPResponse:
+        """
+        Check the final response to an AUTH exchange.
+
+        :raises SMTPAuthenticationError: authentication did not succeed
+        """
+        if response.code == SMTPStatus.auth_successful:
+            return response
+
+        if response.code == SMTPStatus.auth_continue:
+            await self._cancel_auth(timeout)
+
+        raise SMTPAuthenticationError(response.code, response.message)
+
     async def auth_crammd5(
         self,
         username: str | bytes,
@@ -1250,20 +1280,12 @@ class SMTP:
             verification_bytes = auth_crammd5_verify(
                 username, password, initial_response.message
             )
-        except SMTPAuthenticationError as exc:
-            # The server is still waiting for an answer to its challenge, and would
-            # treat the next command as one, so cancel (RFC 4954 section 4)
-            try:
-                await self.execute_command(b"*", timeout=timeout)
-            except SMTPException:
-                pass
-            raise exc
+        except SMTPAuthenticationError:
+            await self._cancel_auth(timeout)
+            raise
         response = await self.execute_command(verification_bytes, timeout=timeout)
 
-        if response.code != SMTPStatus.auth_successful:
-            raise SMTPAuthenticationError(response.code, response.message)
-
-        return response
+        return await self._check_auth_response(response, timeout)
 
     async def auth_plain(
         self,
@@ -1293,10 +1315,7 @@ class SMTP:
             # Server ignored the initial response, so send it again
             response = await self.execute_command(encoded, timeout=timeout)
 
-        if response.code != SMTPStatus.auth_successful:
-            raise SMTPAuthenticationError(response.code, response.message)
-
-        return response
+        return await self._check_auth_response(response, timeout)
 
     async def auth_login(
         self,
@@ -1346,10 +1365,7 @@ class SMTP:
 
         response = await self.execute_command(encoded_password, timeout=timeout)
 
-        if response.code != SMTPStatus.auth_successful:
-            raise SMTPAuthenticationError(response.code, response.message)
-
-        return response
+        return await self._check_auth_response(response, timeout)
 
     async def auth_xoauth2(
         self,
@@ -1384,10 +1400,7 @@ class SMTP:
             # Server sent an error challenge; send empty response to get final error
             response = await self.execute_command(b"", timeout=timeout)
 
-        if response.code != SMTPStatus.auth_successful:
-            raise SMTPAuthenticationError(response.code, response.message)
-
-        return response
+        return await self._check_auth_response(response, timeout)
 
     async def sendmail(
         self,

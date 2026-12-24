@@ -15,6 +15,8 @@ Changelog
   content or ``STARTTLS``, as for other commands
 - Bugfix: ``auth_login`` and ``auth_plain`` now support servers that ignore the
   initial response and prompt for credentials
+- Bugfix: authentication is cancelled if the server is still waiting for a response
+  after an attempt fails, so that the next method isn't read as one
 
 
 5.1.5

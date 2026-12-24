@@ -343,6 +343,7 @@ async def test_auth_crammd5_passes_timeout(mock_auth: DummySMTPAuth) -> None:
 USERNAME_PROMPT = SMTPResponse(SMTPStatus.auth_continue, "VXNlcm5hbWU6")
 PASSWORD_PROMPT = SMTPResponse(SMTPStatus.auth_continue, "UGFzc3dvcmQ6")
 EMPTY_CHALLENGE = SMTPResponse(SMTPStatus.auth_continue, "")
+CANCEL_RESPONSE = SMTPResponse(SMTPStatus.unrecognized_parameters, "Cancelled")
 
 
 async def test_auth_login_username_prompt(mock_auth: DummySMTPAuth) -> None:
@@ -384,3 +385,21 @@ async def test_auth_plain_initial_response_ignored(mock_auth: DummySMTPAuth) -> 
 
     encoded = auth_plain_encode("username", "password")
     assert mock_auth.received_commands == [b"AUTH PLAIN " + encoded, encoded]
+
+
+@pytest.mark.parametrize("method", ("crammd5", "plain", "login", "xoauth2"))
+async def test_auth_cancelled_on_unexpected_challenge(
+    mock_auth: DummySMTPAuth, method: str
+) -> None:
+    """
+    If the server is still waiting for a response, the exchange must be cancelled,
+    or the next command would be read as one.
+    """
+    mock_auth.responses.extend([EMPTY_CHALLENGE, EMPTY_CHALLENGE, CANCEL_RESPONSE])
+
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
+        await getattr(mock_auth, f"auth_{method}")("username", "password")
+
+    assert excinfo.value.code == SMTPStatus.auth_continue
+    assert mock_auth.received_commands[-1] == b"*"
+    assert not mock_auth.responses
