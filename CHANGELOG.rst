@@ -4,6 +4,13 @@ Changelog
 5.1.5 (unreleased)
 ------------------
 
+- Security: ``starttls`` now always checks the server certificate against a
+  hostname when hostname checking is enabled. Previously, if no ``hostname`` was
+  given, a trusted certificate for any domain was accepted, on both explicit and
+  automatic upgrades. ``localhost`` is now checked when connecting to the default
+  host, and a ``ValueError`` is raised when using ``sock`` or ``socket_path``
+  without a ``hostname``. ``send`` was not affected, unless ``hostname=None`` was
+  passed
 - Bugfix: ``login`` now raises the ``SMTPAuthenticationError`` it already
   received when the server closes the connection after refusing an attempt
   (as Gmail and Mailgun do after a 535), instead of discarding it and raising

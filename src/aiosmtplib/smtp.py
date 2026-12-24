@@ -157,9 +157,12 @@ class SMTP:
             Mutually exclusive with ``client_cert``/``client_key``.
         :keyword cert_bundle: Path to certificate bundle, for TLS verification.
         :keyword socket_path: Path to a Unix domain socket. Not compatible with
-            hostname or port. Accepts str, bytes, or a pathlike object.
-        :keyword sock: An existing, connected socket object. If given, none of
-            hostname, port, or socket_path should be provided.
+            `port` or `sock`. Accepts str, bytes, or a pathlike object. If using
+            TLS or STARTTLS, ``hostname`` is required to verify the server
+            certificate.
+        :keyword sock: An existing, connected socket object. Not compatible with
+            `port`, or `socket_path`. If using TLS or STARTTLS, ``hostname`` is
+            required to verify the server certificate.
 
         :raises ValueError: mutually exclusive options provided
         """
@@ -1075,6 +1078,11 @@ class SMTP:
         provided when initializing the class, STARTTLS will use to that,
         otherwise it will use the Python defaults.
 
+        The server certificate is checked against ``server_hostname``, which
+        defaults to the hostname used to connect. If connected via ``sock`` or
+        ``socket_path``, one of the two must be provided, unless hostname
+        checking is disabled.
+
         :raises SMTPException: server does not support STARTTLS
         :raises SMTPServerDisconnected: connection lost
         :raises ValueError: invalid options provided
@@ -1099,6 +1107,8 @@ class SMTP:
 
         if server_hostname is None:
             server_hostname = self.hostname
+        if server_hostname is None and self.sock is None and self.socket_path is None:
+            server_hostname = "localhost"
 
         if timeout is Default.token:
             timeout = self.timeout
@@ -1107,6 +1117,13 @@ class SMTP:
 
         if not self.supports_extension("starttls"):
             raise SMTPException("SMTP STARTTLS extension not supported by server.")
+
+        # Without a server hostname, the ssl module skips the hostname check
+        if server_hostname is None and tls_context.check_hostname:
+            raise ValueError(
+                "If using a socket with STARTTLS, hostname is required to verify the "
+                "server certificate"
+            )
 
         try:
             response = await protocol.start_tls(

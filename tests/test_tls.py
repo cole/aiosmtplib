@@ -2,8 +2,11 @@
 TLS and STARTTLS handling.
 """
 
+import asyncio
 import copy
+import socket
 import ssl
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -411,3 +414,92 @@ async def test_starttls_sets_protocol_over_ssl(smtp_client: SMTP) -> None:
         assert smtp_client.protocol._over_ssl
         with pytest.raises(RuntimeError, match="Already using TLS"):
             await smtp_client.protocol.start_tls(smtp_client.tls_context)
+
+
+@pytest.mark.parametrize("start_tls", [None, True], ids=["auto", "explicit"])
+async def test_starttls_sock_without_hostname_error(
+    bind_address: str,
+    smtpd_server_port: int,
+    client_tls_context: ssl.SSLContext,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+    start_tls: bool | None,
+) -> None:
+    sock = socket.create_connection((bind_address, smtpd_server_port))
+    smtp_client = SMTP(
+        sock=sock, tls_context=client_tls_context, start_tls=start_tls, timeout=1.0
+    )
+
+    with pytest.raises(ValueError, match="hostname is required"):
+        await smtp_client.connect()
+
+    assert not smtp_client.is_connected
+    assert "STARTTLS" not in [command[0] for command in received_commands]
+
+
+async def test_starttls_socket_path_without_hostname_error(
+    smtpd_server_socket_path: asyncio.AbstractServer,
+    socket_path: Path,
+    client_tls_context: ssl.SSLContext,
+) -> None:
+    smtp_client = SMTP(
+        socket_path=socket_path,
+        tls_context=client_tls_context,
+        start_tls=True,
+        timeout=1.0,
+    )
+
+    with pytest.raises(ValueError, match="hostname is required"):
+        await smtp_client.connect()
+
+
+async def test_starttls_sock_with_hostname(
+    bind_address: str,
+    hostname: str,
+    smtpd_server_port: int,
+    client_tls_context: ssl.SSLContext,
+) -> None:
+    sock = socket.create_connection((bind_address, smtpd_server_port))
+    smtp_client = SMTP(
+        hostname=hostname,
+        sock=sock,
+        tls_context=client_tls_context,
+        start_tls=True,
+        timeout=1.0,
+    )
+
+    async with smtp_client:
+        assert smtp_client.get_transport_info("sslcontext") is not None
+
+
+async def test_starttls_sock_with_explicit_server_hostname(
+    bind_address: str,
+    hostname: str,
+    smtpd_server_port: int,
+    client_tls_context: ssl.SSLContext,
+) -> None:
+    sock = socket.create_connection((bind_address, smtpd_server_port))
+    smtp_client = SMTP(
+        sock=sock, tls_context=client_tls_context, start_tls=False, timeout=1.0
+    )
+
+    async with smtp_client:
+        await smtp_client.starttls(server_hostname=hostname)
+
+
+async def test_starttls_sock_without_hostname_no_validate(
+    bind_address: str, smtpd_server_port: int
+) -> None:
+    sock = socket.create_connection((bind_address, smtpd_server_port))
+    smtp_client = SMTP(sock=sock, validate_certs=False, start_tls=True, timeout=1.0)
+
+    async with smtp_client:
+        assert smtp_client.get_transport_info("sslcontext") is not None
+
+
+async def test_starttls_default_hostname_is_verified(smtp_client: SMTP) -> None:
+    async with smtp_client:
+        # The server certificate is issued for the bind address, not localhost
+        smtp_client.hostname = None
+
+        with pytest.raises(ssl.SSLCertVerificationError, match="localhost"):
+            await smtp_client.starttls()
