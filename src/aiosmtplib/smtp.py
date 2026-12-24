@@ -39,7 +39,7 @@ from .errors import (
     SMTPTimeoutError,
     SMTPConnectResponseError,
 )
-from .esmtp import parse_esmtp_extensions
+from .esmtp import encode_esmtp_options, parse_esmtp_extensions
 from .protocol import SMTPProtocol, normalize_message_line_endings
 from .response import SMTPResponse
 from .typing import Default, SMTPStatus, SMTPTokenGenerator, SocketPathType
@@ -806,13 +806,13 @@ class SMTP:
             options = []
 
         parsed_address = parse_address(address)
-        if any(option.lower() == "smtputf8" for option in options):
+        options_bytes = encode_esmtp_options(options)
+        if any(option.lower() == b"smtputf8" for option in options_bytes):
             if not self.supports_extension("smtputf8"):
                 raise SMTPNotSupported("SMTPUTF8 is not supported by this server")
             addr_bytes = parsed_address.encode("utf-8")
         else:
             addr_bytes = parsed_address.encode("ascii")
-        options_bytes = [option.encode("ascii") for option in options]
 
         response = await self.execute_command(
             b"VRFY", addr_bytes, *options_bytes, timeout=timeout
@@ -847,13 +847,13 @@ class SMTP:
             options = []
 
         parsed_address = parse_address(address)
-        if any(option.lower() == "smtputf8" for option in options):
+        options_bytes = encode_esmtp_options(options)
+        if any(option.lower() == b"smtputf8" for option in options_bytes):
             if not self.supports_extension("smtputf8"):
                 raise SMTPNotSupported("SMTPUTF8 is not supported by this server")
             addr_bytes = parsed_address.encode("utf-8")
         else:
             addr_bytes = parsed_address.encode("ascii")
-        options_bytes = [option.encode("ascii") for option in options]
 
         response = await self.execute_command(
             b"EXPN", addr_bytes, *options_bytes, timeout=timeout
@@ -903,7 +903,7 @@ class SMTP:
 
         quoted_sender = quote_address(sender)
         addr_bytes = quoted_sender.encode(encoding)
-        options_bytes = [option.encode("ascii") for option in options]
+        options_bytes = encode_esmtp_options(options)
 
         response = await self.execute_command(
             b"MAIL", b"FROM:" + addr_bytes, *options_bytes, timeout=timeout
@@ -937,7 +937,7 @@ class SMTP:
 
         quoted_recipient = quote_address(recipient)
         addr_bytes = quoted_recipient.encode(encoding)
-        options_bytes = [option.encode("ascii") for option in options]
+        options_bytes = encode_esmtp_options(options)
 
         response = await self.execute_command(
             b"RCPT", b"TO:" + addr_bytes, *options_bytes, timeout=timeout
@@ -1406,8 +1406,8 @@ class SMTP:
         send an RSET command to reset the server envelope automatically for
         the next attempt.
 
-        :raises ValueError: on an address that can't be safely sent, or if no
-            recipients are given
+        :raises ValueError: on an address or option that can't be safely sent, or
+            if no recipients are given
         :raises SMTPRecipientsRefused: delivery to all recipients failed
         :raises SMTPResponseException: on invalid response
         """
@@ -1427,15 +1427,15 @@ class SMTP:
         else:
             mailbox_encoding = "ascii"
 
-        # Validate all addresses before sending anything, so that a bad
-        # recipient doesn't leave a half-finished envelope on the server.
+        # Validate all addresses and options before sending anything, so that a
+        # bad value doesn't leave a half-finished envelope on the server.
         if not recipients:
             raise ValueError("No recipients provided")
         parse_address(sender).encode(mailbox_encoding)
         for recipient in recipients:
             parse_address(recipient).encode(mailbox_encoding)
-        for option in rcpt_options:
-            option.encode("ascii")
+        encode_esmtp_options(mail_options)
+        encode_esmtp_options(rcpt_options)
 
         if self._sendmail_lock is None:
             self._sendmail_lock = asyncio.Lock()

@@ -4,6 +4,15 @@ Changelog
 5.1.4 (unreleased)
 ------------------
 
+- Security: reject ESMTP options that are empty or contain whitespace in
+  ``mail``, ``rcpt``, ``vrfy``, ``expn``, ``sendmail``, ``send_message`` and
+  ``send``. Previously, an option built from untrusted input, such as
+  ``ENVID=x AUTH=<attacker@example.com>``, could smuggle additional ESMTP
+  parameters onto the command line (GHSA-p4vr-36jw-r774). Each option must now be
+  a single parameter; callers passing several in one string should split them into
+  separate list items. ``sendmail`` now validates all options before sending any
+  commands.
+- Bugfix: ``vrfy`` and ``expn`` no longer drop options passed as an iterator
 - Bugfix: ``SMTPRecipientsRefused`` now exposes the ``message`` attribute shared
   by all ``SMTPException`` subclasses
 - Bugfix: resolve the ``SMTPProtocol`` close waiter on connection loss, so

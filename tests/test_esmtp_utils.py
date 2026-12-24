@@ -1,8 +1,8 @@
 """
-Tests for ESMTP extension parsing.
+Tests for ESMTP extension parsing and option encoding.
 """
 
-from aiosmtplib.esmtp import parse_esmtp_extensions
+from aiosmtplib.esmtp import encode_esmtp_options, parse_esmtp_extensions
 
 
 def test_basic_extension_parsing() -> None:
@@ -109,3 +109,14 @@ def test_blank_line_no_empty_keyword() -> None:
 
     assert "" not in extensions
     assert "8bitmime" in extensions
+
+
+def test_encode_esmtp_options() -> None:
+    options = ["SMTPUTF8", "SIZE=1", "NOTIFY=FAILURE,DELAY", "AUTH=<a@example.com>"]
+
+    assert encode_esmtp_options(options) == [
+        b"SMTPUTF8",
+        b"SIZE=1",
+        b"NOTIFY=FAILURE,DELAY",
+        b"AUTH=<a@example.com>",
+    ]

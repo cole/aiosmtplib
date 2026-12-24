@@ -3,12 +3,38 @@ ESMTP utils
 """
 
 import re
+from collections.abc import Iterable
 
 
-__all__ = ("parse_esmtp_extensions",)
+__all__ = ("encode_esmtp_options", "parse_esmtp_extensions")
 
 
 OLDSTYLE_AUTH_REGEX = re.compile(r"auth=(?P<auth>.*)", flags=re.I)
+# Printable ASCII, excluding space
+ESMTP_OPTION_REGEX = re.compile(rb"[\x21-\x7e]+")
+
+
+def encode_esmtp_options(options: Iterable[str]) -> list[bytes]:
+    """
+    Encode ESMTP options for use on an SMTP command line.
+
+    Options are separated by spaces on the wire, so an option containing
+    whitespace could smuggle in extra parameters.
+
+    :raises ValueError: if an option is empty, or contains whitespace, control
+        characters or non-ASCII characters.
+    """
+    encoded_options: list[bytes] = []
+    for option in options:
+        encoded_option = option.encode("ascii")
+        if not ESMTP_OPTION_REGEX.fullmatch(encoded_option):
+            raise ValueError(
+                f"ESMTP option {option!r} must be a single parameter, without "
+                "whitespace or control characters"
+            )
+        encoded_options.append(encoded_option)
+
+    return encoded_options
 
 
 def parse_esmtp_extensions(message: str) -> tuple[dict[str, str], list[str]]:
