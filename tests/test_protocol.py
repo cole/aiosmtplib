@@ -1089,3 +1089,19 @@ async def test_protocol_response_framing(
         protocol.data_received(chunk)
 
     assert await protocol.read_response(timeout=1.0) == expected
+
+
+@pytest.mark.parametrize(
+    "data",
+    (b"25\r\n", b"+25 x\r\n", b"2_5 x\r\n", b"2500 x\r\n", b"250ok\r\n", b"\r\n"),
+)
+async def test_protocol_invalid_response_code(data: bytes) -> None:
+    protocol = SMTPProtocol()
+    transport = _WriteRecordingTransport()
+    protocol.connection_made(transport)
+    protocol.data_received(data)
+
+    with pytest.raises(SMTPResponseException, match="Malformed SMTP response line"):
+        await protocol.read_response(timeout=1.0)
+
+    assert transport.closed

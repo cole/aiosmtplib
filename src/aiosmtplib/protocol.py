@@ -31,6 +31,7 @@ MAX_RESPONSE_LENGTH = MAX_LINE_LENGTH * 4
 # Message bodies are written in chunks of this size, draining between them.
 DATA_CHUNK_SIZE = 64 * 1024
 LINE_ENDINGS_REGEX = re.compile(rb"(?:\r\n|\n|\r(?!\n))")
+RESPONSE_CODE_REGEX = re.compile(rb"[0-9]{3}(?=[ \t\r\n-])")
 PERIOD_REGEX = re.compile(rb"(?m)^\.")
 # Reject all C0 controls + DEL; CR/LF/NUL in particular enable injection.
 COMMAND_INJECTION_REGEX = re.compile(rb"[\x00-\x1f\x7f]")
@@ -311,15 +312,15 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
                     SMTPStatus.invalid_response.value, "Response too long"
                 )
 
-            try:
-                code = int(line[:3])
-            except ValueError:
+            code_match = RESPONSE_CODE_REGEX.match(line)
+            if code_match is None:
                 error_text = line.decode("utf-8", errors="ignore")
                 raise SMTPResponseException(
                     SMTPStatus.invalid_response.value,
                     f"Malformed SMTP response line: {error_text}",
-                ) from None
+                )
 
+            code = int(code_match[0])
             offset += len(line)
             message_lines.append(line[4:].strip(b" \t\r\n"))
             if line[3:4] != b"-":

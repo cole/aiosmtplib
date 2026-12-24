@@ -8,6 +8,9 @@ Changelog
   response is blank. Previously the first extension was dropped; if that was
   ``STARTTLS``, automatic upgrades were skipped, and the connection (including any
   login) continued unencrypted
+- Change: responses must start with exactly three digits, followed by a space,
+  hyphen or line ending. Others (e.g. ``25 ok`` or ``250ok``) now raise
+  ``SMTPResponseException`` and close the connection
 
 
 5.1.5
