@@ -1,8 +1,8 @@
 Changelog
 =========
 
-5.1.4 (unreleased)
-------------------
+5.1.4
+-----
 
 - Security: reject ESMTP options that are empty or contain whitespace in
   ``mail``, ``rcpt``, ``vrfy``, ``expn``, ``sendmail``, ``send_message`` and
