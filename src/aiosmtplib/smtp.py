@@ -1199,6 +1199,9 @@ class SMTP:
             try:
                 response = await auth_method(username, password, timeout=timeout)
             except SMTPAuthenticationError as exc:
+                if exc.code == SMTPStatus.bad_command_sequence:
+                    # Already authenticated (RFC 4954 section 4)
+                    return SMTPResponse(exc.code, exc.message)
                 exception = exc
             except SMTPServerDisconnected as exc:
                 # Some servers (e.g. Gmail, Mailgun) close the connection right

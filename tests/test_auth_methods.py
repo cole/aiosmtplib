@@ -405,6 +405,16 @@ async def test_auth_cancelled_on_unexpected_challenge(
     assert not mock_auth.responses
 
 
+async def test_login_already_authenticated(mock_auth: DummySMTPAuth) -> None:
+    mock_auth.responses.append(
+        (SMTPStatus.bad_command_sequence, "Already authenticated")
+    )
+    response = await mock_auth.login("username", "password")
+
+    assert response.code == SMTPStatus.bad_command_sequence
+    assert len(mock_auth.received_commands) == 1
+
+
 async def test_login_falls_back_without_md5(
     mock_auth: DummySMTPAuth, monkeypatch: pytest.MonkeyPatch
 ) -> None:

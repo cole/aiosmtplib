@@ -11,6 +11,8 @@ Changelog
 - Change: responses must start with exactly three digits, followed by a space,
   hyphen or line ending. Others (e.g. ``25 ok`` or ``250ok``) now raise
   ``SMTPResponseException`` and close the connection
+- Change: ``login`` treats a 503 response (already authenticated) as success,
+  matching ``smtplib``
 - Bugfix: the connection is now closed on a 421 response to ``DATA``, the message
   content or ``STARTTLS``, as for other commands
 - Bugfix: ``auth_login`` and ``auth_plain`` now support servers that ignore the
