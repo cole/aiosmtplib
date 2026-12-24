@@ -14,6 +14,7 @@ from typing import Any, Literal
 from .auth import (
     auth_crammd5_verify,
     auth_login_encode,
+    auth_login_is_username_prompt,
     auth_plain_encode,
     auth_xoauth2_encode,
 )
@@ -1288,6 +1289,10 @@ class SMTP:
             b"AUTH", b"PLAIN", encoded, timeout=timeout
         )
 
+        if response.code == SMTPStatus.auth_continue:
+            # Server ignored the initial response, so send it again
+            response = await self.execute_command(encoded, timeout=timeout)
+
         if response.code != SMTPStatus.auth_successful:
             raise SMTPAuthenticationError(response.code, response.message)
 
@@ -1322,7 +1327,7 @@ class SMTP:
             avlsdkfj
 
         However, since most servers seem to support both, we send the username
-        with the initial request.
+        with the initial request, and again if we're prompted for it.
         """
         encoded_username, encoded_password = auth_login_encode(username, password)
         initial_response = await self.execute_command(
@@ -1333,6 +1338,11 @@ class SMTP:
             raise SMTPAuthenticationError(
                 initial_response.code, initial_response.message
             )
+
+        if auth_login_is_username_prompt(initial_response.message):
+            response = await self.execute_command(encoded_username, timeout=timeout)
+            if response.code != SMTPStatus.auth_continue:
+                raise SMTPAuthenticationError(response.code, response.message)
 
         response = await self.execute_command(encoded_password, timeout=timeout)
 

@@ -12,6 +12,7 @@ from .typing import SMTPStatus
 __all__ = (
     "auth_crammd5_verify",
     "auth_login_encode",
+    "auth_login_is_username_prompt",
     "auth_plain_encode",
     "auth_xoauth2_encode",
 )
@@ -84,6 +85,18 @@ def auth_login_encode(
     encoded_password = base64.b64encode(password_bytes)
 
     return encoded_username, encoded_password
+
+
+def auth_login_is_username_prompt(challenge: str, /) -> bool:
+    """
+    Check if a LOGIN auth challenge is asking for the username.
+    """
+    try:
+        prompt = base64.b64decode(challenge)
+    except ValueError:
+        return False
+
+    return prompt.lower().startswith((b"username", b"user name"))
 
 
 def auth_xoauth2_encode(

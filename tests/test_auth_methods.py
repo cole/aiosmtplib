@@ -66,7 +66,7 @@ async def test_login_tries_all_methods(mock_auth: DummySMTPAuth) -> None:
     responses = [
         FAILURE_RESPONSE,  # CRAM-MD5
         FAILURE_RESPONSE,  # PLAIN
-        (SMTPStatus.auth_continue, "VXNlcm5hbWU6"),  # LOGIN continue
+        (SMTPStatus.auth_continue, "UGFzc3dvcmQ6"),  # LOGIN continue
         SUCCESS_RESPONSE,  # LOGIN success
     ]
     mock_auth.responses.extend(responses)
@@ -139,7 +139,7 @@ async def test_auth_plain_error(mock_auth: DummySMTPAuth) -> None:
 async def test_auth_login_success(
     mock_auth: DummySMTPAuth, username: str | bytes, password: str | bytes
 ) -> None:
-    continue_response = (SMTPStatus.auth_continue, "VXNlcm5hbWU6")
+    continue_response = (SMTPStatus.auth_continue, "UGFzc3dvcmQ6")
     mock_auth.responses.extend([continue_response, SUCCESS_RESPONSE])
     await mock_auth.auth_login(username, password)
 
@@ -158,7 +158,7 @@ async def test_auth_login_error(mock_auth: DummySMTPAuth) -> None:
 
 
 async def test_auth_login_continue_error(mock_auth: DummySMTPAuth) -> None:
-    continue_response = (SMTPStatus.auth_continue, "VXNlcm5hbWU6")
+    continue_response = (SMTPStatus.auth_continue, "UGFzc3dvcmQ6")
     mock_auth.responses.extend([continue_response, FAILURE_RESPONSE])
 
     with pytest.raises(SMTPAuthenticationError):
@@ -338,3 +338,49 @@ async def test_auth_crammd5_passes_timeout(mock_auth: DummySMTPAuth) -> None:
     assert len(mock_auth.received_kwargs) == 2
     assert mock_auth.received_kwargs[0].get("timeout") == 5.0
     assert mock_auth.received_kwargs[1].get("timeout") == 5.0
+
+
+USERNAME_PROMPT = SMTPResponse(SMTPStatus.auth_continue, "VXNlcm5hbWU6")
+PASSWORD_PROMPT = SMTPResponse(SMTPStatus.auth_continue, "UGFzc3dvcmQ6")
+EMPTY_CHALLENGE = SMTPResponse(SMTPStatus.auth_continue, "")
+
+
+async def test_auth_login_username_prompt(mock_auth: DummySMTPAuth) -> None:
+    """Some servers ignore the username sent with the AUTH command."""
+    mock_auth.responses.extend([USERNAME_PROMPT, PASSWORD_PROMPT, SUCCESS_RESPONSE])
+    await mock_auth.auth_login("username", "password")
+
+    encoded_username, encoded_password = auth_login_encode("username", "password")
+    assert mock_auth.received_commands == [
+        b"AUTH LOGIN " + encoded_username,
+        encoded_username,
+        encoded_password,
+    ]
+
+
+async def test_auth_login_username_prompt_error(mock_auth: DummySMTPAuth) -> None:
+    mock_auth.responses.extend([USERNAME_PROMPT, FAILURE_RESPONSE])
+
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
+        await mock_auth.auth_login("username", "bogus")
+
+    assert excinfo.value.code == SMTPStatus.auth_failed
+
+
+@pytest.mark.parametrize("prompt", ("", "not base64!!"), ids=("empty", "invalid"))
+async def test_auth_login_unrecognized_prompt(
+    mock_auth: DummySMTPAuth, prompt: str
+) -> None:
+    mock_auth.responses.extend([(SMTPStatus.auth_continue, prompt), SUCCESS_RESPONSE])
+    await mock_auth.auth_login("username", "password")
+
+    _, encoded_password = auth_login_encode("username", "password")
+    assert mock_auth.received_commands[1:] == [encoded_password]
+
+
+async def test_auth_plain_initial_response_ignored(mock_auth: DummySMTPAuth) -> None:
+    mock_auth.responses.extend([EMPTY_CHALLENGE, SUCCESS_RESPONSE])
+    await mock_auth.auth_plain("username", "password")
+
+    encoded = auth_plain_encode("username", "password")
+    assert mock_auth.received_commands == [b"AUTH PLAIN " + encoded, encoded]

@@ -13,6 +13,8 @@ Changelog
   ``SMTPResponseException`` and close the connection
 - Bugfix: the connection is now closed on a 421 response to ``DATA``, the message
   content or ``STARTTLS``, as for other commands
+- Bugfix: ``auth_login`` and ``auth_plain`` now support servers that ignore the
+  initial response and prompt for credentials
 
 
 5.1.5
