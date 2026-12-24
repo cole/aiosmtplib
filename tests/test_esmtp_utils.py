@@ -126,3 +126,10 @@ def test_blank_greeting_extension_parsing() -> None:
     extensions, _ = parse_esmtp_extensions("\nSTARTTLS\nSIZE 10")
 
     assert extensions == {"starttls": "", "size": "10"}
+
+
+def test_auth_without_methods_parsing() -> None:
+    extensions, auth_types = parse_esmtp_extensions("mail.example.com\nAUTH")
+
+    assert extensions == {"auth": ""}
+    assert auth_types == []

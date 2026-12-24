@@ -1105,3 +1105,21 @@ async def test_protocol_invalid_response_code(data: bytes) -> None:
         await protocol.read_response(timeout=1.0)
 
     assert transport.closed
+
+
+async def test_protocol_data_command_dot_stuffing() -> None:
+    protocol = SMTPProtocol()
+    transport = _WriteRecordingTransport()
+    protocol.connection_made(transport)
+
+    message = b".a\n.\n..b\r.\rmid.dle\r\n."
+    task = asyncio.ensure_future(protocol.execute_data_command(message, timeout=1.0))
+    await asyncio.sleep(0)
+    protocol.data_received(b"354 go\r\n")
+    await asyncio.sleep(0)
+    protocol.data_received(b"250 ok\r\n")
+    await task
+
+    assert b"".join(transport.writes[1:]) == (
+        b"..a\r\n..\r\n...b\r\n..\r\nmid.dle\r\n..\r\n.\r\n"
+    )
