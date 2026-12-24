@@ -22,6 +22,7 @@ from aiosmtplib import (
 from .smtpd import (
     mock_response_delayed_ok,
     mock_response_done,
+    mock_response_ehlo_minimal,
     mock_response_error_disconnect,
     mock_response_bad_command_sequence,
     mock_response_mailbox_unavailable,
@@ -177,6 +178,20 @@ async def test_sendmail_non_ascii_recipient_without_smtputf8(
         # No envelope was started, so a subsequent send still works
         assert not any(command == "MAIL" for command, _ in received_commands)
         await smtp_client.sendmail("test@example.com", ["ok@example.com"], "blah")
+
+
+@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_minimal)
+async def test_sendmail_non_ascii_message_str(
+    smtp_client: SMTP,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+) -> None:
+    async with smtp_client:
+        with pytest.raises(UnicodeEncodeError):
+            await smtp_client.sendmail(
+                "test@example.com", ["test@example.com"], "Héllo World"
+            )
+
+        assert "MAIL" not in [command[0] for command in received_commands]
 
 
 async def test_sendmail_no_recipients(

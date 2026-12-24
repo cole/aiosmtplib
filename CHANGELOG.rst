@@ -44,6 +44,9 @@ Changelog
   discarding the response and raising ``SMTPServerDisconnected``
 - Bugfix: a timeout on the ``RSET`` sent after a ``sendmail`` error no longer
   replaces the original error
+- Bugfix: ``sendmail`` now checks that a ``str`` message is ASCII before sending
+  ``MAIL FROM``, so a non-ASCII message no longer leaves a half-open envelope on
+  servers without ``SIZE`` support
 
 5.1.4
 -----

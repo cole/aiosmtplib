@@ -1455,7 +1455,7 @@ class SMTP:
         else:
             mailbox_encoding = "ascii"
 
-        # Validate all addresses and options before sending anything, so that a
+        # Validate the message, addresses and options before sending anything, so that a
         # bad value doesn't leave a half-finished envelope on the server.
         if not recipients:
             raise ValueError("No recipients provided")
@@ -1464,6 +1464,8 @@ class SMTP:
             parse_address(recipient).encode(mailbox_encoding)
         encode_esmtp_options(mail_options)
         encode_esmtp_options(rcpt_options)
+        if isinstance(message, str):
+            message = message.encode("ascii")
 
         if self._sendmail_lock is None:
             self._sendmail_lock = asyncio.Lock()
@@ -1480,10 +1482,7 @@ class SMTP:
             ):
                 # RFC 1870: the size is the number of octets, including CRLF
                 # pairs, as the message will be transmitted in the DATA command.
-                message_bytes = (
-                    message.encode("ascii") if isinstance(message, str) else message
-                )
-                message_len = len(normalize_message_line_endings(message_bytes))
+                message_len = len(normalize_message_line_endings(message))
                 size_option = f"size={message_len}"
                 mail_options.insert(0, size_option)
 
