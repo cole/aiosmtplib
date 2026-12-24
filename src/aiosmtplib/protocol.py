@@ -240,12 +240,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             )
             return
 
-        # If we got an obvious partial message, don't try to parse the buffer
-        last_linebreak = data.rfind(b"\n")
-        if (
-            last_linebreak == -1
-            or data[last_linebreak + 3 : last_linebreak + 4] == b"-"
-        ):
+        # Without a line ending, the response can't be complete yet
+        if b"\n" not in data:
             return
 
         try:
