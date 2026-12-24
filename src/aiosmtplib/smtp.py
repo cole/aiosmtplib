@@ -1464,8 +1464,8 @@ class SMTP:
         else:
             mailbox_encoding = "ascii"
 
-        # Validate the message, addresses and options before sending anything, so that a
-        # bad value doesn't leave a half-finished envelope on the server.
+        # Validate the message, addresses and options before sending anything, so
+        # that a bad value doesn't leave a half-finished envelope on the server.
         if not recipients:
             raise ValueError("No recipients provided")
         parse_address(sender).encode(mailbox_encoding)

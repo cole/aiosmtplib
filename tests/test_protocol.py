@@ -919,6 +919,20 @@ async def test_protocol_data_command_reply_before_connection_lost(
         await task
 
 
+async def test_protocol_data_command_transport_closing_after_start() -> None:
+    protocol = SMTPProtocol()
+    transport = _WriteRecordingTransport()
+    protocol.connection_made(transport)
+
+    task = asyncio.ensure_future(protocol.execute_data_command(b"hello", timeout=1.0))
+    await asyncio.sleep(0)
+    protocol.data_received(b"354 go\r\n")
+    transport.close()
+
+    with pytest.raises(SMTPServerDisconnected, match="Connection lost"):
+        await task
+
+
 async def test_protocol_data_command_cancelled_during_drain() -> None:
     protocol = SMTPProtocol()
     transport = _PausingTransport(protocol)
