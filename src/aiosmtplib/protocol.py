@@ -295,7 +295,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
     def _read_response_from_buffer(self) -> SMTPResponse | None:
         """Parse the actual response (if any) from the data buffer"""
         code = -1
-        message = bytearray()
+        message_lines: list[bytes] = []
         offset = 0
         message_complete = False
 
@@ -321,16 +321,14 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
                 ) from None
 
             offset += len(line)
-            if len(message):
-                message.extend(b"\n")
-            message.extend(line[4:].strip(b" \t\r\n"))
+            message_lines.append(line[4:].strip(b" \t\r\n"))
             if line[3:4] != b"-":
                 message_complete = True
                 break
 
         if message_complete:
             response = SMTPResponse(
-                code, bytes(message).decode("utf-8", "surrogateescape")
+                code, b"\n".join(message_lines).decode("utf-8", "surrogateescape")
             )
             # Commands aren't pipelined, so anything left over is unsolicited
             del self._buffer[:]

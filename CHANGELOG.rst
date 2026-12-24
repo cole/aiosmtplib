@@ -1,6 +1,15 @@
 Changelog
 =========
 
+6.0.0 (unreleased)
+------------------
+
+- Security: extensions are no longer missed when the first line of the ``EHLO``
+  response is blank. Previously the first extension was dropped; if that was
+  ``STARTTLS``, automatic upgrades were skipped, and the connection (including any
+  login) continued unencrypted
+
+
 5.1.5
 -----
 

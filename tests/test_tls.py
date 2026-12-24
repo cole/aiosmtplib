@@ -21,6 +21,7 @@ from aiosmtplib import (
 )
 
 from .smtpd import (
+    mock_response_ehlo_blank_greeting,
     mock_response_ehlo_minimal,
     mock_response_tls_not_available,
     mock_response_tls_ready_disconnect,
@@ -135,6 +136,24 @@ async def test_starttls_advertised_but_not_supported(smtp_client: SMTP) -> None:
 
         with pytest.raises(SMTPException):
             await smtp_client.starttls()
+
+
+@pytest.mark.smtpd_options(tls=False)
+@pytest.mark.smtpd_mocks(
+    smtp_EHLO=mock_response_ehlo_blank_greeting,
+    smtp_STARTTLS=mock_response_tls_not_available,
+)
+async def test_auto_starttls_attempted_with_blank_ehlo_greeting(
+    smtp_client: SMTP,
+) -> None:
+    """
+    A blank first line in the EHLO response must not hide the STARTTLS extension,
+    which would silently leave the connection unencrypted.
+    """
+    with pytest.raises(SMTPResponseException) as excinfo:
+        await smtp_client.connect(start_tls=None)
+
+    assert excinfo.value.code == SMTPStatus.tls_not_available
 
 
 @pytest.mark.smtpd_options(tls=False)

@@ -160,6 +160,12 @@ async def mock_response_ehlo_minimal(smtpd: SMTPD, *args: Any, **kwargs: Any) ->
     await smtpd.push("250 HELP")
 
 
+async def mock_response_ehlo_blank_greeting(
+    smtpd: SMTPD, *args: Any, **kwargs: Any
+) -> None:
+    await smtpd.push("250-\r\n250-STARTTLS\r\n250 HELP")
+
+
 async def mock_response_ehlo_full(smtpd: SMTPD, *args: Any, **kwargs: Any) -> None:
     if args and args[0]:
         smtpd.session.host_name = args[0]

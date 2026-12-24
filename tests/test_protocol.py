@@ -1057,3 +1057,35 @@ async def test_protocol_start_tls_transport_closing_after_reply(
 
     with pytest.raises(SMTPServerDisconnected, match="Connection lost"):
         await task
+
+
+@pytest.mark.parametrize("split", (False, True), ids=("whole", "bytewise"))
+@pytest.mark.parametrize(
+    "data, expected",
+    (
+        (b"250\r\n", (250, "")),
+        (b"250 ok\n", (250, "ok")),
+        (b"220-wait\r\n220-more\r\n220 go\r\n", (220, "wait\nmore\ngo")),
+        (b"250-a\n250 b\n", (250, "a\nb")),
+        (b"250-\r\n250-STARTTLS\r\n250 SIZE\r\n", (250, "\nSTARTTLS\nSIZE")),
+        (b"250-ok\r\n550 no\r\n", (550, "ok\nno")),
+    ),
+    ids=(
+        "code only",
+        "bare LF",
+        "multiline",
+        "multiline bare LF",
+        "blank first line",
+        "mixed codes",
+    ),
+)
+async def test_protocol_response_framing(
+    data: bytes, expected: tuple[int, str], split: bool
+) -> None:
+    protocol = SMTPProtocol()
+    protocol.connection_made(_WriteRecordingTransport())
+
+    for chunk in [bytes([byte]) for byte in data] if split else [data]:
+        protocol.data_received(chunk)
+
+    assert await protocol.read_response(timeout=1.0) == expected

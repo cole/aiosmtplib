@@ -120,3 +120,9 @@ def test_encode_esmtp_options() -> None:
         b"NOTIFY=FAILURE,DELAY",
         b"AUTH=<a@example.com>",
     ]
+
+
+def test_blank_greeting_extension_parsing() -> None:
+    extensions, _ = parse_esmtp_extensions("\nSTARTTLS\nSIZE 10")
+
+    assert extensions == {"starttls": "", "size": "10"}
