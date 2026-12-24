@@ -47,6 +47,8 @@ Changelog
 - Bugfix: ``sendmail`` now checks that a ``str`` message is ASCII before sending
   ``MAIL FROM``, so a non-ASCII message no longer leaves a half-open envelope on
   servers without ``SIZE`` support
+- Bugfix: unsolicited server data received together with a response is now
+  discarded, so it can no longer be paired with the next command sent
 
 5.1.4
 -----

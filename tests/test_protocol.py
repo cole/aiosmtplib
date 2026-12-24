@@ -690,6 +690,29 @@ async def test_protocol_ignores_unsolicited_partial_data() -> None:
     assert response.message == "real"
 
 
+async def test_protocol_ignores_unsolicited_data_after_response() -> None:
+    """
+    Unsolicited data that arrives together with a response must be discarded,
+    not left in the buffer for the next command.
+    """
+    protocol = SMTPProtocol()
+    transport = _WriteRecordingTransport()
+    protocol.connection_made(transport)
+
+    protocol.data_received(b"220 hi\r\n250 unsolicited\r\n")
+    greeting = await protocol.read_response(timeout=1.0)
+    assert greeting.code == 220
+    assert protocol._buffer == bytearray()
+
+    task = asyncio.ensure_future(protocol.execute_command(b"NOOP", timeout=1.0))
+    await asyncio.sleep(0)
+    protocol.data_received(b"550 real\r\n")
+
+    response = await task
+    assert response.code == 550
+    assert response.message == "real"
+
+
 async def test_protocol_data_received_without_response_waiter() -> None:
     """
     Data can arrive after the connection is lost but before cleanup

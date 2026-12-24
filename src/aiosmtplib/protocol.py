@@ -332,7 +332,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             response = SMTPResponse(
                 code, bytes(message).decode("utf-8", "surrogateescape")
             )
-            del self._buffer[:offset]
+            # Commands aren't pipelined, so anything left over is unsolicited
+            del self._buffer[:]
             return response
         else:
             return None
