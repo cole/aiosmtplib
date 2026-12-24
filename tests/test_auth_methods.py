@@ -4,6 +4,7 @@ Tests for auth methods on the SMTP class.
 
 import asyncio
 import base64
+from typing import Any
 
 import pytest
 
@@ -200,14 +201,15 @@ async def test_auth_crammd5_invalid_challenge_raises_auth_error(
     mock_auth: DummySMTPAuth,
 ) -> None:
     continue_response = (SMTPStatus.auth_continue, "not base64!!")
-    mock_auth.responses.append(continue_response)
+    cancel_response = (SMTPStatus.syntax_error, "Cancelled")
+    mock_auth.responses.extend([continue_response, cancel_response])
 
     with pytest.raises(SMTPAuthenticationError) as excinfo:
         await mock_auth.auth_crammd5("username", "bogus")
 
     assert excinfo.value.code == SMTPStatus.auth_continue
     assert "CRAM-MD5" in excinfo.value.message
-    assert mock_auth.received_commands == [b"AUTH CRAM-MD5"]
+    assert mock_auth.received_commands == [b"AUTH CRAM-MD5", b"*"]
 
 
 async def test_login_falls_back_after_invalid_crammd5_challenge(
@@ -215,13 +217,30 @@ async def test_login_falls_back_after_invalid_crammd5_challenge(
 ) -> None:
     responses = [
         (SMTPStatus.auth_continue, "not base64!!"),  # CRAM-MD5 bad challenge
+        (SMTPStatus.syntax_error, "Cancelled"),  # CRAM-MD5 cancel
         SUCCESS_RESPONSE,  # PLAIN
     ]
     mock_auth.responses.extend(responses)
     await mock_auth.login("username", "secondtimelucky")
 
     assert mock_auth.received_commands[0] == b"AUTH CRAM-MD5"
-    assert mock_auth.received_commands[1].startswith(b"AUTH PLAIN")
+    assert mock_auth.received_commands[1] == b"*"
+    assert mock_auth.received_commands[2].startswith(b"AUTH PLAIN")
+
+
+async def test_auth_crammd5_invalid_challenge_cancel_disconnect(
+    mock_auth: DummySMTPAuth, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def execute_command(*args: bytes, **kwargs: Any) -> SMTPResponse:
+        if args == (b"*",):
+            raise SMTPServerDisconnected("Connection lost")
+
+        return SMTPResponse(SMTPStatus.auth_continue, "not base64!!")
+
+    monkeypatch.setattr(mock_auth, "execute_command", execute_command)
+
+    with pytest.raises(SMTPAuthenticationError, match="CRAM-MD5"):
+        await mock_auth.auth_crammd5("username", "bogus")
 
 
 async def test_login_without_starttls_exception(

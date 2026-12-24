@@ -49,6 +49,9 @@ Changelog
   servers without ``SIZE`` support
 - Bugfix: unsolicited server data received together with a response is now
   discarded, so it can no longer be paired with the next command sent
+- Bugfix: ``login`` and ``auth_crammd5`` now cancel the authentication exchange
+  after a malformed CRAM-MD5 challenge. Previously the server would treat the next
+  ``AUTH`` command, including any credentials, as the answer to its challenge
 
 5.1.4
 -----

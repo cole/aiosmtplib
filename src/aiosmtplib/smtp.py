@@ -1237,9 +1237,18 @@ class SMTP:
                 initial_response.code, initial_response.message
             )
 
-        verification_bytes = auth_crammd5_verify(
-            username, password, initial_response.message
-        )
+        try:
+            verification_bytes = auth_crammd5_verify(
+                username, password, initial_response.message
+            )
+        except SMTPAuthenticationError as exc:
+            # The server is still waiting for an answer to its challenge, and would
+            # treat the next command as one, so cancel (RFC 4954 section 4)
+            try:
+                await self.execute_command(b"*", timeout=timeout)
+            except SMTPException:
+                pass
+            raise exc
         response = await self.execute_command(verification_bytes, timeout=timeout)
 
         if response.code != SMTPStatus.auth_successful:
