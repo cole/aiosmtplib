@@ -10,7 +10,7 @@ import socket
 import ssl
 from collections.abc import Iterable, Sequence
 from types import TracebackType
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from .auth import (
     auth_crammd5_verify,
     auth_login_encode,
@@ -200,7 +200,7 @@ class SMTP:
 
         self._validate_config()
 
-    async def __aenter__(self) -> "SMTP":
+    async def __aenter__(self) -> Self:
         if not self.is_connected:
             await self.connect()
 
