@@ -981,8 +981,12 @@ class SMTP:
         except (SMTPServerDisconnected, SMTPTimeoutError):
             self.close()
             raise
-        except (SMTPResponseException, asyncio.CancelledError):
-            if not self.is_connected:
+        except (SMTPResponseException, asyncio.CancelledError) as exc:
+            unavailable = (
+                isinstance(exc, SMTPResponseException)
+                and exc.code == SMTPStatus.domain_unavailable
+            )
+            if unavailable or not self.is_connected:
                 self.close()
             raise
 
@@ -1133,8 +1137,12 @@ class SMTP:
         except (SMTPConnectError, SMTPServerDisconnected, SMTPTimeoutError):
             self.close()
             raise
-        except (SMTPResponseException, asyncio.CancelledError):
-            if not self.is_connected:
+        except (SMTPResponseException, asyncio.CancelledError) as exc:
+            unavailable = (
+                isinstance(exc, SMTPResponseException)
+                and exc.code == SMTPStatus.domain_unavailable
+            )
+            if unavailable or not self.is_connected:
                 self.close()
             raise
 

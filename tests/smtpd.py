@@ -195,6 +195,12 @@ async def mock_response_unavailable(smtpd: SMTPD, *args: Any, **kwargs: Any) -> 
     smtpd.transport.close()
 
 
+async def mock_response_unavailable_no_close(
+    smtpd: SMTPD, *args: Any, **kwargs: Any
+) -> None:
+    await smtpd.push("421 retry in 5 minutes")
+
+
 async def mock_response_tls_not_available(
     smtpd: SMTPD, *args: Any, **kwargs: Any
 ) -> None:

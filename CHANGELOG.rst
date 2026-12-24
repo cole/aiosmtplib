@@ -11,6 +11,8 @@ Changelog
 - Change: responses must start with exactly three digits, followed by a space,
   hyphen or line ending. Others (e.g. ``25 ok`` or ``250ok``) now raise
   ``SMTPResponseException`` and close the connection
+- Bugfix: the connection is now closed on a 421 response to ``DATA``, the message
+  content or ``STARTTLS``, as for other commands
 
 
 5.1.5

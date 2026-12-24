@@ -25,6 +25,7 @@ from .smtpd import (
     mock_response_ehlo_minimal,
     mock_response_tls_not_available,
     mock_response_tls_ready_disconnect,
+    mock_response_unavailable_no_close,
     mock_response_unrecognized_command,
 )
 
@@ -136,6 +137,17 @@ async def test_starttls_advertised_but_not_supported(smtp_client: SMTP) -> None:
 
         with pytest.raises(SMTPException):
             await smtp_client.starttls()
+
+
+@pytest.mark.smtpd_options(tls=False)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_unavailable_no_close)
+async def test_starttls_unavailable_closes_connection(smtp_client: SMTP) -> None:
+    async with smtp_client:
+        with pytest.raises(SMTPResponseException) as excinfo:
+            await smtp_client.starttls()
+
+        assert excinfo.value.code == SMTPStatus.domain_unavailable
+        assert not smtp_client.is_connected
 
 
 @pytest.mark.smtpd_options(tls=False)

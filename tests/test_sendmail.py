@@ -12,6 +12,7 @@ import pytest
 
 from aiosmtplib import (
     SMTP,
+    SMTPDataError,
     SMTPNotSupported,
     SMTPRecipientRefused,
     SMTPRecipientsRefused,
@@ -27,6 +28,7 @@ from .smtpd import (
     mock_response_bad_command_sequence,
     mock_response_mailbox_unavailable,
     mock_response_unavailable,
+    mock_response_unavailable_no_close,
 )
 
 
@@ -738,3 +740,39 @@ async def test_sendmail_size_option_not_duplicated(
 
     assert received_commands[1][0] == "MAIL"
     assert received_commands[1][1][1] == ["SIZE=42"]
+
+
+@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_unavailable_no_close)
+async def test_sendmail_data_unavailable_closes_connection(
+    smtp_client: SMTP,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+) -> None:
+    async with smtp_client:
+        with pytest.raises(SMTPDataError) as excinfo:
+            await smtp_client.sendmail(
+                "test@example.com", ["test@example.com"], "Hello World"
+            )
+
+        assert excinfo.value.code == SMTPStatus.domain_unavailable
+        assert not smtp_client.is_connected
+        assert not any(command == "RSET" for command, _ in received_commands)
+
+
+async def test_sendmail_message_unavailable_closes_connection(
+    smtp_client: SMTP,
+    smtpd_handler: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def handle_data(*args: Any) -> str:
+        return "421 retry in 5 minutes"
+
+    monkeypatch.setattr(smtpd_handler, "handle_DATA", handle_data)
+
+    async with smtp_client:
+        with pytest.raises(SMTPDataError) as excinfo:
+            await smtp_client.sendmail(
+                "test@example.com", ["test@example.com"], "Hello World"
+            )
+
+        assert excinfo.value.code == SMTPStatus.domain_unavailable
+        assert not smtp_client.is_connected
