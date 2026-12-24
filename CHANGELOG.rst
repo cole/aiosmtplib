@@ -39,6 +39,11 @@ Changelog
   ``undisclosed-recipients:;``, are now ignored by ``send_message`` and ``send``,
   and those that can't be parsed raise ``ValueError``. Previously both sent an
   empty address to the server
+- Bugfix: ``sendmail`` now raises ``SMTPRecipientRefused`` when the server refuses
+  a recipient and closes the connection (e.g. a 421 response), instead of
+  discarding the response and raising ``SMTPServerDisconnected``
+- Bugfix: a timeout on the ``RSET`` sent after a ``sendmail`` error no longer
+  replaces the original error
 
 5.1.4
 -----

@@ -1435,6 +1435,8 @@ class SMTP:
         :raises ValueError: on an address or option that can't be safely sent, or
             if no recipients are given
         :raises SMTPRecipientsRefused: delivery to all recipients failed
+        :raises SMTPRecipientRefused: the server refused a recipient and closed the
+            connection, so the message was not delivered to any recipients
         :raises SMTPResponseException: on invalid response
         """
         if isinstance(recipients, str):
@@ -1500,9 +1502,9 @@ class SMTP:
                 # If we got an error, reset the envelope.
                 try:
                     await self.rset(timeout=timeout)
-                except (ConnectionError, SMTPResponseException):
-                    # If we're disconnected on the reset, or we get a bad
-                    # status, don't raise that as it's confusing
+                except (ConnectionError, SMTPResponseException, SMTPTimeoutError):
+                    # If we're disconnected or time out on the reset, or we get
+                    # a bad status, don't raise that as it's confusing
                     pass
                 raise exc
             except asyncio.CancelledError:
@@ -1533,6 +1535,10 @@ class SMTP:
                 )
             except SMTPRecipientRefused as exc:
                 recipient_errors.append(exc)
+                # If the connection was closed (e.g. a 421 response), nothing can
+                # be delivered, so raise the reason if there's more to send
+                if not self.is_connected and len(recipient_errors) < len(recipients):
+                    raise
 
         if len(recipient_errors) == len(recipients):
             raise SMTPRecipientsRefused(recipient_errors)

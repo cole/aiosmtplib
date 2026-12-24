@@ -13,16 +13,19 @@ import pytest
 from aiosmtplib import (
     SMTP,
     SMTPNotSupported,
+    SMTPRecipientRefused,
     SMTPRecipientsRefused,
     SMTPResponseException,
     SMTPStatus,
 )
 
 from .smtpd import (
+    mock_response_delayed_ok,
     mock_response_done,
     mock_response_error_disconnect,
     mock_response_bad_command_sequence,
     mock_response_mailbox_unavailable,
+    mock_response_unavailable,
 )
 
 
@@ -265,6 +268,32 @@ async def test_rset_after_sendmail_error_response_to_data(
 
         assert excinfo.value.code == SMTPStatus.bad_command_sequence
         assert received_commands[-1][0] == "RSET"
+
+
+@pytest.mark.smtpd_mocks(
+    smtp_RCPT=mock_response_mailbox_unavailable, smtp_RSET=mock_response_delayed_ok
+)
+async def test_sendmail_error_silent_rset_handles_timeout(smtp_client: SMTP) -> None:
+    async with smtp_client:
+        with pytest.raises(SMTPRecipientsRefused):
+            await smtp_client.sendmail(
+                "test@example.com", ["test@example.com"], "Hello World", timeout=0.2
+            )
+
+
+@pytest.mark.smtpd_mocks(smtp_RCPT=mock_response_unavailable)
+async def test_sendmail_rcpt_unavailable_raises_response(smtp_client: SMTP) -> None:
+    """
+    A 421 closes the connection, so the remaining recipients can't be tried.
+    """
+    async with smtp_client:
+        with pytest.raises(SMTPRecipientRefused) as excinfo:
+            await smtp_client.sendmail(
+                "test@example.com", ["a@example.com", "b@example.com"], "Hello World"
+            )
+
+        assert excinfo.value.code == SMTPStatus.domain_unavailable
+        assert excinfo.value.recipient == "a@example.com"
 
 
 async def test_send_message(smtp_client: SMTP, message: email.message.Message) -> None:
