@@ -33,6 +33,8 @@ Changelog
 - Bugfix: lines starting with ``From`` in the body of a ``Message`` (or
   ``MIMEText``, etc) are no longer changed to ``>From``, which altered the content
   and invalidated any existing signature
+- Bugfix: ``send_message`` and ``send`` no longer raise ``LookupError`` for a
+  ``Message`` parsed from bytes with unencoded non-ASCII address headers
 
 5.1.4
 -----

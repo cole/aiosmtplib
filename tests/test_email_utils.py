@@ -2,6 +2,7 @@
 Test message and address parsing/formatting functions.
 """
 
+import email
 import email.errors
 import sys
 from email.header import Header
@@ -371,6 +372,17 @@ def test_extract_recipients_ambiguous_multipart_header(
 
     with pytest.raises(ValueError, match="Unable to parse addresses"):
         extract_recipients(message)
+
+
+@pytest.mark.parametrize("encoding", ("utf-8", "latin-1"))
+def test_extract_addresses_raw_non_ascii_header(encoding: str) -> None:
+    message = email.message_from_bytes(
+        "From: ålice <alice@example.com>\n"
+        "To: Bøb <bob@example.com>, claire@example.com\n\n".encode(encoding)
+    )
+
+    assert extract_sender(message) == "alice@example.com"
+    assert extract_recipients(message) == ["bob@example.com", "claire@example.com"]
 
 
 def test_extract_recipients_empty_header() -> None:

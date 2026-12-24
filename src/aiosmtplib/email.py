@@ -126,9 +126,16 @@ def _extract_header_addresses(header: email.header.Header, /) -> list[str]:
 
     :raises ValueError: if the addresses can't be determined unambiguously
     """
+    encoded_parts = email.header.decode_header(header)
+    if len(encoded_parts) == 1 and encoded_parts[0][1] == "unknown-8bit":
+        # Raw non-ASCII header, from a message parsed from bytes
+        return extract_addresses(
+            str(encoded_parts[0][0], encoding="utf-8", errors="surrogateescape")
+        )
+
     parts = [
         (str(part, encoding=charset or "ascii"), charset)
-        for part, charset in email.header.decode_header(header)
+        for part, charset in encoded_parts
     ]
     if len(parts) <= 1:
         return [parse_address(text) for text, _ in parts]
