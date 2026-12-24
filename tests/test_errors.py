@@ -2,8 +2,6 @@
 Test error class imports, arguments, and inheritance.
 """
 
-import asyncio
-
 import pytest
 from hypothesis import given
 from hypothesis.strategies import integers, lists, text, tuples
@@ -70,7 +68,7 @@ def test_timeout_exceptions(
         raise error_class(error_message)
 
     assert issubclass(excinfo.type, SMTPException)
-    assert issubclass(excinfo.type, asyncio.TimeoutError)
+    assert issubclass(excinfo.type, TimeoutError)
     assert excinfo.value.message == error_message
 
 

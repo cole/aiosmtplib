@@ -54,7 +54,7 @@ _T = TypeVar("_T")
 
 def _set_timeout(waiter: "asyncio.Future[Any]") -> None:
     if not waiter.done():
-        waiter.set_exception(asyncio.TimeoutError())
+        waiter.set_exception(TimeoutError())
 
 
 async def _wait_for_future(
@@ -353,7 +353,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         self._response_pending = True
         try:
             result = await _wait_for_future(self._loop, self._response_waiter, timeout)
-        except (TimeoutError, asyncio.TimeoutError) as exc:
+        except TimeoutError as exc:
             raise SMTPReadTimeoutError("Timed out waiting for server response") from exc
         finally:
             self._response_pending = False
@@ -400,7 +400,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         self.write(data)
         try:
             await self._drain_helper(timeout)
-        except (TimeoutError, asyncio.TimeoutError) as exc:
+        except TimeoutError as exc:
             raise SMTPTimeoutError("Timed out while sending message data") from exc
         except OSError as exc:
             raise SMTPServerDisconnected("Connection lost") from exc
@@ -526,7 +526,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
                     server_hostname=server_hostname,
                     ssl_handshake_timeout=timeout,
                 )
-            except (TimeoutError, asyncio.TimeoutError) as exc:
+            except TimeoutError as exc:
                 raise SMTPTimeoutError("Timed out while upgrading transport") from exc
             # SSLProtocol only raises ConnectionAbortedError on timeout
             except ConnectionAbortedError as exc:

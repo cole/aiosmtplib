@@ -518,7 +518,7 @@ async def test_connect_cancellation_releases_lock(
 
     monkeypatch.setattr(smtp_client, "_get_default_local_hostname", slow_local_hostname)
 
-    with pytest.raises(asyncio.TimeoutError):
+    with pytest.raises(TimeoutError):
         await asyncio.wait_for(smtp_client.connect(), timeout=0.05)
 
     monkeypatch.undo()

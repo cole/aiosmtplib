@@ -385,7 +385,7 @@ async def _close_server(server: asyncio.AbstractServer) -> None:
     server.close()
     try:
         await asyncio.wait_for(server.wait_closed(), 0.1)
-    except (asyncio.TimeoutError, RuntimeError):
+    except (TimeoutError, RuntimeError):
         pass
 
 

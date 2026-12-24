@@ -16,7 +16,7 @@ from .smtpd import mock_response_delayed_ok
 async def test_cancelled_command_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
-    with pytest.raises(asyncio.TimeoutError):
+    with pytest.raises(TimeoutError):
         await asyncio.wait_for(smtp_client.noop(), 0.01)
 
     # The reply is still in flight, so the connection can't be reused without
@@ -35,7 +35,7 @@ async def test_cancelled_data_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.mail("j@example.com")
     await smtp_client.rcpt("test@example.com")
 
-    with pytest.raises(asyncio.TimeoutError):
+    with pytest.raises(TimeoutError):
         await asyncio.wait_for(smtp_client.data("HELLO WORLD"), 0.01)
 
     assert not smtp_client.is_connected
@@ -46,7 +46,7 @@ async def test_cancelled_data_closes_connection(smtp_client: SMTP) -> None:
 async def test_cancelled_starttls_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
-    with pytest.raises(asyncio.TimeoutError):
+    with pytest.raises(TimeoutError):
         await asyncio.wait_for(smtp_client.starttls(), 0.01)
 
     assert not smtp_client.is_connected
