@@ -17,6 +17,8 @@ Changelog
   initial response and prompt for credentials
 - Bugfix: authentication is cancelled if the server is still waiting for a response
   after an attempt fails, so that the next method isn't read as one
+- Bugfix: ``login`` falls back to other methods if MD5 is unavailable (e.g. in FIPS
+  mode), instead of raising ``ValueError`` from CRAM-MD5
 
 
 5.1.5

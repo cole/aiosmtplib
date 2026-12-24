@@ -403,3 +403,21 @@ async def test_auth_cancelled_on_unexpected_challenge(
     assert excinfo.value.code == SMTPStatus.auth_continue
     assert mock_auth.received_commands[-1] == b"*"
     assert not mock_auth.responses
+
+
+async def test_login_falls_back_without_md5(
+    mock_auth: DummySMTPAuth, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def hmac_new(*args: Any, **kwargs: Any) -> None:
+        raise ValueError("unsupported hash type md5")
+
+    monkeypatch.setattr("aiosmtplib.auth.hmac.new", hmac_new)
+    mock_auth.responses.extend([EMPTY_CHALLENGE, CANCEL_RESPONSE, SUCCESS_RESPONSE])
+    await mock_auth.login("username", "password")
+
+    encoded = auth_plain_encode("username", "password")
+    assert mock_auth.received_commands == [
+        b"AUTH CRAM-MD5",
+        b"*",
+        b"AUTH PLAIN " + encoded,
+    ]

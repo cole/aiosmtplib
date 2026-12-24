@@ -45,7 +45,14 @@ def auth_crammd5_verify(
             f"Invalid CRAM-MD5 challenge from server: {challenge!r}",
         ) from exc
 
-    md5_digest = hmac.new(password_bytes, msg=decoded_challenge, digestmod="md5")
+    try:
+        md5_digest = hmac.new(password_bytes, msg=decoded_challenge, digestmod="md5")
+    except ValueError as exc:
+        # MD5 is disabled in some environments (e.g. FIPS mode)
+        raise SMTPAuthenticationError(
+            SMTPStatus.auth_continue, "CRAM-MD5 requires MD5, which is not available"
+        ) from exc
+
     verification = username_bytes + b" " + md5_digest.hexdigest().encode("ascii")
     encoded_verification = base64.b64encode(verification)
 
