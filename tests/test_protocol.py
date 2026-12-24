@@ -10,7 +10,12 @@ import ssl
 
 import pytest
 
-from aiosmtplib import SMTPResponseException, SMTPServerDisconnected, SMTPTimeoutError
+from aiosmtplib import (
+    SMTPDataError,
+    SMTPResponseException,
+    SMTPServerDisconnected,
+    SMTPTimeoutError,
+)
 from aiosmtplib.protocol import (
     DATA_CHUNK_SIZE,
     FlowControlMixin,
@@ -846,7 +851,10 @@ async def test_protocol_data_command_drain_timeout() -> None:
         await task
 
 
-async def test_protocol_data_command_drain_connection_lost() -> None:
+@pytest.mark.parametrize("exc_class", (ConnectionResetError, BrokenPipeError))
+async def test_protocol_data_command_drain_connection_lost(
+    exc_class: type[ConnectionError],
+) -> None:
     protocol = SMTPProtocol()
     transport = _PausingTransport(protocol)
     protocol.connection_made(transport)
@@ -855,9 +863,36 @@ async def test_protocol_data_command_drain_connection_lost() -> None:
     await asyncio.sleep(0)
     protocol.data_received(b"354 go\r\n")
     await asyncio.sleep(0)
-    protocol.connection_lost(ConnectionResetError())
+    protocol.connection_lost(exc_class())
 
     with pytest.raises(SMTPServerDisconnected):
+        await task
+
+
+@pytest.mark.parametrize(
+    "reply, expected_exception",
+    ((b"552 too large\r\n", SMTPDataError), (b"250 ok\r\n", SMTPServerDisconnected)),
+    ids=("error", "ok"),
+)
+async def test_protocol_data_command_reply_before_connection_lost(
+    reply: bytes, expected_exception: type[Exception]
+) -> None:
+    """
+    An error reply sent before the upload finished should be raised, but a
+    success reply can't be trusted, as the server didn't get the full message.
+    """
+    protocol = SMTPProtocol()
+    transport = _PausingTransport(protocol)
+    protocol.connection_made(transport)
+
+    task = asyncio.ensure_future(protocol.execute_data_command(b"hello", timeout=1.0))
+    await asyncio.sleep(0)
+    protocol.data_received(b"354 go\r\n")
+    await asyncio.sleep(0)
+    protocol.data_received(reply)
+    protocol.connection_lost(BrokenPipeError())
+
+    with pytest.raises(expected_exception):
         await task
 
 

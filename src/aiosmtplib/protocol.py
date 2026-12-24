@@ -405,7 +405,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             await self._drain_helper(timeout)
         except (TimeoutError, asyncio.TimeoutError) as exc:
             raise SMTPTimeoutError("Timed out while sending message data") from exc
-        except ConnectionResetError as exc:
+        except OSError as exc:
             raise SMTPServerDisconnected("Connection lost") from exc
         except asyncio.CancelledError:
             if self.transport is not None:
@@ -469,9 +469,18 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             # timeout only starts once the whole message has been handed off,
             # and the timeout bounds inactivity rather than total upload time.
             view = memoryview(message)
-            for start in range(0, len(view), DATA_CHUNK_SIZE):
-                chunk = bytes(view[start : start + DATA_CHUNK_SIZE])
-                await self._write_and_drain(chunk, timeout)
+            try:
+                for start in range(0, len(view), DATA_CHUNK_SIZE):
+                    chunk = bytes(view[start : start + DATA_CHUNK_SIZE])
+                    await self._write_and_drain(chunk, timeout)
+            except SMTPServerDisconnected as exc:
+                # The server may have refused the message and disconnected
+                # without reading all of it; if so, raise its reply instead.
+                if self._response_waiter is not None and self._response_waiter.done():
+                    response = await self.read_response()
+                    if response.code != SMTPStatus.completed:
+                        raise SMTPDataError(response.code, response.message) from exc
+                raise
             response = await self._read_response_or_close(timeout=timeout)
             if response.code != SMTPStatus.completed:
                 raise SMTPDataError(response.code, response.message)

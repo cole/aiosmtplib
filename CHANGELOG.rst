@@ -21,6 +21,11 @@ Changelog
   (as Gmail and Mailgun do after a 535), instead of discarding it and raising
   ``SMTPServerDisconnected`` from the next method. The disconnect is attached
   as the error's ``__cause__``
+- Bugfix: when the server refuses a message and disconnects before reading all of
+  it, ``data`` (and so ``sendmail``, ``send_message`` and ``send``) now raises
+  ``SMTPDataError`` with the server's reply if one was received, and
+  ``SMTPServerDisconnected`` otherwise. Previously a ``BrokenPipeError`` could be
+  raised, which is not an ``SMTPException``
 
 5.1.4
 -----
