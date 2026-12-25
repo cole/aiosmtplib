@@ -9,7 +9,7 @@ from collections.abc import Iterable
 __all__ = ("encode_esmtp_options", "parse_esmtp_extensions")
 
 
-OLDSTYLE_AUTH_REGEX = re.compile(r"auth=(?P<auth>.*)", flags=re.I)
+OLDSTYLE_AUTH_REGEX = re.compile(r"auth=(?P<auth>.*)", flags=re.IGNORECASE)
 # Printable ASCII, excluding space
 ESMTP_OPTION_REGEX = re.compile(rb"[\x21-\x7e]+")
 

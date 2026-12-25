@@ -6,7 +6,8 @@ import asyncio
 import collections
 import re
 import ssl
-from typing import Any, Callable, TypeVar, cast
+from typing import Any, TypeVar, cast
+from collections.abc import Callable
 
 from .errors import (
     SMTPConnectError,
@@ -165,7 +166,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
 
         self.transport: asyncio.BaseTransport | None = None
         self._command_lock: asyncio.Lock | None = None
-        self._closed_future: "asyncio.Future[None]" = self._loop.create_future()
+        self._closed_future: asyncio.Future[None] = self._loop.create_future()
         self._quit_sent = False
         self._connection_lost_callback = connection_lost_callback
 
