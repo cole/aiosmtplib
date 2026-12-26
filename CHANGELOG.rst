@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - Change: dropped support for Python 3.10
+- Change: removed the ``docs`` extra. Use ``docs/requirements.txt`` instead
 - Security: extensions are no longer missed when the first line of the ``EHLO``
   response is blank. Previously the first extension was dropped; if that was
   ``STARTTLS``, automatic upgrades were skipped, and the connection (including any
