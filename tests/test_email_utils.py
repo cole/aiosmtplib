@@ -17,6 +17,7 @@ from aiosmtplib.email import (
     extract_recipients,
     extract_sender,
     flatten_message,
+    has_non_ascii_addresses,
     parse_address,
     quote_address,
 )
@@ -177,6 +178,42 @@ def test_flatten_message_utf8_options(
     flat_message = flatten_message(message, utf8=utf8, cte_type=cte_type)
 
     assert expected_chunk in flat_message
+
+
+@pytest.mark.parametrize(
+    "header, value, expected",
+    (
+        ("Reply-To", "ålice@example.com", True),
+        ("Reply-To", "alice@exåmple.com", True),
+        ("Reply-To", "bob@example.com, ålice@example.com", True),
+        ("Reply-To", "ålice <alice@example.com>", False),
+        ("Bcc", "ålice@example.com", False),
+        ("Subject", "ålice@example.com", False),
+    ),
+    ids=("local_part", "domain", "multiple", "display_name", "bcc", "not_address"),
+)
+def test_has_non_ascii_addresses(header: str, value: str, expected: bool) -> None:
+    message = EmailMessage()
+    message[header] = value
+
+    assert has_non_ascii_addresses(message) is expected
+
+
+def test_has_non_ascii_addresses_attached_message() -> None:
+    attached = EmailMessage()
+    attached["From"] = "ålice@example.com"
+    message = EmailMessage()
+    message["From"] = "bob@example.com"
+    message.add_attachment(attached)
+
+    assert has_non_ascii_addresses(message)
+
+
+def test_has_non_ascii_addresses_compat32() -> None:
+    message = Message()
+    message["Reply-To"] = "ålice@example.com"
+
+    assert not has_non_ascii_addresses(message)
 
 
 @pytest.mark.parametrize("message_class", (Message, EmailMessage))

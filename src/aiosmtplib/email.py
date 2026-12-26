@@ -19,6 +19,7 @@ __all__ = (
     "extract_recipients",
     "extract_sender",
     "flatten_message",
+    "has_non_ascii_addresses",
     "parse_address",
     "quote_address",
 )
@@ -188,6 +189,32 @@ def extract_addresses(
             raise ValueError(f"Unable to parse addresses from header {header!r}")
 
     return addresses
+
+
+def has_non_ascii_addresses(
+    message: email.message.EmailMessage | email.message.Message,
+    /,
+) -> bool:
+    """
+    Check if any address header that will be sent, including those of attached
+    messages, contains a non-ASCII address. These can't be encoded in ASCII, unlike
+    display names, and Python 3.15+ raises an error when trying to.
+
+    Always False for the old message class, which encodes the whole header.
+    """
+    if not isinstance(message, email.message.EmailMessage):
+        return False
+
+    for part in message.walk():
+        for name, header in part.items():
+            if part is message and name.lower() in ("bcc", "resent-bcc"):
+                continue  # removed by flatten_message
+            if isinstance(header, email.headerregistry.AddressHeader) and not all(
+                address.isascii() for address in extract_addresses(header)
+            ):
+                return True
+
+    return False
 
 
 def extract_sender(

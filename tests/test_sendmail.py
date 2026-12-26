@@ -19,6 +19,7 @@ from aiosmtplib import (
     SMTPResponseException,
     SMTPStatus,
 )
+from aiosmtplib.email import extract_addresses
 
 from .smtpd import (
     mock_response_delayed_ok,
@@ -593,6 +594,34 @@ async def test_send_message_smtputf8_not_supported(
 ) -> None:
     del message["To"]
     message["To"] = "reçipïént2@exåmple.com"
+
+    async with smtp_client:
+        with pytest.raises(SMTPNotSupported):
+            await smtp_client.send_message(message)
+
+
+@pytest.mark.smtpd_options(smtputf8=True)
+async def test_send_message_smtputf8_reply_to(
+    smtp_client: SMTP,
+    message: email.message.EmailMessage,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+    received_messages: list[email.message.EmailMessage],
+) -> None:
+    message["Reply-To"] = "séndër@exåmple.com"
+
+    async with smtp_client:
+        errors, _ = await smtp_client.send_message(message)
+
+    assert not errors
+    assert "SMTPUTF8" in received_commands[1][1][1]
+    assert extract_addresses(received_messages[0]["Reply-To"]) == ["séndër@exåmple.com"]
+
+
+@pytest.mark.smtpd_options(smtputf8=False)
+async def test_send_message_smtputf8_reply_to_not_supported(
+    smtp_client: SMTP, message: email.message.EmailMessage
+) -> None:
+    message["Reply-To"] = "séndër@exåmple.com"
 
     async with smtp_client:
         with pytest.raises(SMTPNotSupported):

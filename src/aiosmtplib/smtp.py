@@ -25,6 +25,7 @@ from .email import (
     extract_recipients,
     extract_sender,
     flatten_message,
+    has_non_ascii_addresses,
     parse_address,
     quote_address,
 )
@@ -1685,13 +1686,9 @@ class SMTP:
         # Make sure we've done an EHLO for extension checks
         await self._ehlo_or_helo_if_needed()
 
-        try:
-            sender.encode("ascii")
-            "".join(recipients).encode("ascii")
-        except UnicodeEncodeError:
-            utf8_required = True
-        else:
-            utf8_required = False
+        utf8_required = not all(
+            address.isascii() for address in (sender, *recipients)
+        ) or has_non_ascii_addresses(message)
 
         if utf8_required:
             if not self.supports_extension("smtputf8"):
