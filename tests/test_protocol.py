@@ -20,7 +20,6 @@ from aiosmtplib.protocol import (
     DATA_CHUNK_SIZE,
     FlowControlMixin,
     SMTPProtocol,
-    _set_timeout,
 )
 
 from .conftest import ConnectProtocol
@@ -967,19 +966,6 @@ async def test_protocol_data_command_writes_in_chunks() -> None:
     assert body == message + b"\r\n.\r\n"
     assert len(transport.writes) == 4
     assert all(len(chunk) <= DATA_CHUNK_SIZE for chunk in transport.writes[1:])
-
-
-async def test_set_timeout_ignores_done_waiter() -> None:
-    """
-    The timeout callback can fire after the waiter has already been resolved,
-    if both land in the same loop iteration; it must not touch the result.
-    """
-    waiter = asyncio.get_running_loop().create_future()
-    waiter.set_result("done")
-
-    _set_timeout(waiter)
-
-    assert waiter.result() == "done"
 
 
 async def test_protocol_malformed_response_on_closing_transport() -> None:

@@ -6,7 +6,7 @@ import asyncio
 import collections
 import re
 import ssl
-from typing import Any, TypeVar, cast
+from typing import Any, cast
 from collections.abc import Callable
 
 from .errors import (
@@ -48,38 +48,6 @@ def normalize_message_line_endings(message: bytes) -> bytes:
         message += b"\r\n"
 
     return message
-
-
-_T = TypeVar("_T")
-
-
-def _set_timeout(waiter: "asyncio.Future[Any]") -> None:
-    if not waiter.done():
-        waiter.set_exception(TimeoutError())
-
-
-async def _wait_for_future(
-    loop: asyncio.AbstractEventLoop,
-    waiter: "asyncio.Future[_T]",
-    timeout: float | None,
-) -> _T:
-    """
-    Await a future with an optional timeout.
-
-    Unlike ``asyncio.wait_for``, the future is awaited directly from the
-    current task, so the number of event loop iterations needed to observe its
-    result is the same on every supported Python version. On Python < 3.12,
-    ``wait_for`` goes through an intermediate waiter (and a separate task for
-    coroutines), which adds iterations and makes timing differ by version.
-    """
-    if timeout is None:
-        return await waiter
-
-    timer = loop.call_later(timeout, _set_timeout, waiter)
-    try:
-        return await waiter
-    finally:
-        timer.cancel()
 
 
 class FlowControlMixin(asyncio.Protocol):
@@ -140,7 +108,8 @@ class FlowControlMixin(asyncio.Protocol):
         waiter = self._loop.create_future()
         self._drain_waiters.append(waiter)
         try:
-            await _wait_for_future(self._loop, waiter, timeout)
+            async with asyncio.timeout(timeout):
+                await waiter
         finally:
             self._drain_waiters.remove(waiter)
 
@@ -353,7 +322,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         # command write (e.g. the initial server greeting).
         self._response_pending = True
         try:
-            result = await _wait_for_future(self._loop, self._response_waiter, timeout)
+            async with asyncio.timeout(timeout):
+                result = await self._response_waiter
         except TimeoutError as exc:
             raise SMTPReadTimeoutError("Timed out waiting for server response") from exc
         finally:
