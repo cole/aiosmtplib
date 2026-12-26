@@ -9,7 +9,7 @@ import email.mime.multipart
 import email.mime.text
 import socket
 import ssl
-import sys
+import tempfile
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
 from pathlib import Path
 from typing import Any
@@ -357,20 +357,10 @@ def smtpd_auth_callback(
 
 
 @pytest.fixture(scope="function")
-def socket_path(tmp_path: Path) -> Path:
-    if sys.platform.startswith("darwin"):
-        # Work around OSError: AF_UNIX path too long
-        tmp_dir = Path("/tmp")  # nosec
-    else:
-        tmp_dir = tmp_path
-
-    index = 0
-    socket_path = tmp_dir / f"aiosmtplib-test{index}"
-    while socket_path.exists():
-        index += 1
-        socket_path = tmp_dir / f"aiosmtplib-test{index}"
-
-    return socket_path
+def socket_path() -> Generator[Path]:
+    # tmp_path can be too long for AF_UNIX on macOS
+    with tempfile.TemporaryDirectory(prefix="aiosmtplib-", dir="/tmp") as tmp_dir:  # nosec
+        yield Path(tmp_dir) / "smtpd.sock"
 
 
 # Servers #
