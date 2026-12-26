@@ -708,6 +708,60 @@ async def test_send_message_7bit(
     assert "BODY=8BITMIME" not in received_commands[1][1][1]
 
 
+@pytest.mark.parametrize("body_option", ["BODY=7BIT", "body=7bit"])
+async def test_send_message_explicit_body_7bit(
+    smtp_client: SMTP,
+    message: email.message.EmailMessage,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+    received_messages: list[email.message.EmailMessage],
+    body_option: str,
+) -> None:
+    message.set_content("Héllo wörld")
+
+    async with smtp_client:
+        errors, response = await smtp_client.send_message(
+            message, mail_options=[body_option]
+        )
+
+    assert not errors
+    assert response != ""
+    assert received_commands[1][0] == "MAIL"
+    assert received_commands[1][1][1][1:] == ["BODY=7BIT"]
+    assert received_messages[0]["Content-Transfer-Encoding"] != "8bit"
+    assert received_messages[0].as_bytes().isascii()
+    payload = received_messages[0].get_payload(decode=True)
+    assert isinstance(payload, bytes)
+    assert payload.decode("utf-8").strip() == "Héllo wörld"
+
+
+async def test_send_message_explicit_body_option_not_duplicated(
+    smtp_client: SMTP,
+    message: email.message.EmailMessage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[list[str]] = []
+
+    async def fake_sendmail(
+        sender: str,
+        recipients: Any,
+        flat_message: bytes,
+        /,
+        *,
+        mail_options: Any = None,
+        rcpt_options: Any = None,
+        timeout: Any = None,
+    ) -> tuple[dict[str, Any], str]:
+        captured.append(list(mail_options or []))
+        return {}, "OK"
+
+    monkeypatch.setattr(smtp_client, "sendmail", fake_sendmail)
+
+    async with smtp_client:
+        await smtp_client.send_message(message, mail_options=["BODY=BINARYMIME"])
+
+    assert captured == [["BODY=BINARYMIME"]]
+
+
 async def test_sendmail_empty_sender(
     smtp_client: SMTP, recipient_str: str, message_str: str
 ) -> None:
