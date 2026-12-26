@@ -2,25 +2,22 @@ import enum
 import os
 from collections.abc import Awaitable, Callable
 
+from .compat import sentinel
+
 
 __all__ = (
-    "Default",
     "SMTPStatus",
     "SMTPTokenGenerator",
     "SocketPathType",
+    "UNSET",
 )
 
 SMTPTokenGenerator = Callable[[], Awaitable[str]]
 
 SocketPathType = str | bytes | os.PathLike[str]
 
-
-class Default(enum.Enum):
-    """
-    Used for type hinting kwarg defaults.
-    """
-
-    token = 0
+# Default for kwargs where None is a meaningful value
+UNSET = sentinel("UNSET")
 
 
 @enum.unique

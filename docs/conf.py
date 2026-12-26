@@ -117,7 +117,7 @@ html_sidebars = {}
 nitpick_ignore = [
     ("py:class", "asyncio.exceptions.TimeoutError"),
     ("py:class", "socket.socket"),
-    ("py:attr", "aiosmtplib.typing.Default.token"),
+    ("py:class", "aiosmtplib.typing.UNSET"),
 ]
 
 doctest_global_setup = """

@@ -12,7 +12,7 @@ import ssl
 import threading
 from collections.abc import Iterable, Sequence
 from types import TracebackType
-from typing import Any, Literal, Self
+from typing import Any, Self
 from .auth import (
     auth_crammd5_verify,
     auth_login_encode,
@@ -47,7 +47,7 @@ from .errors import (
 from .esmtp import encode_esmtp_options, parse_esmtp_extensions
 from .protocol import SMTPProtocol, normalize_message_line_endings
 from .response import SMTPResponse
-from .typing import Default, SMTPStatus, SMTPTokenGenerator, SocketPathType
+from .typing import UNSET, SMTPStatus, SMTPTokenGenerator, SocketPathType
 
 
 __all__ = ("SMTP", "SMTP_PORT", "SMTP_TLS_PORT", "SMTP_STARTTLS_PORT")
@@ -268,61 +268,59 @@ class SMTP:
 
     def _update_settings_from_kwargs(
         self,
-        hostname: str | Literal[Default.token] | None = Default.token,
-        port: int | Literal[Default.token] | None = Default.token,
-        username: str | bytes | Literal[Default.token] | None = Default.token,
-        password: str | bytes | Literal[Default.token] | None = Default.token,
-        oauth_token_generator: SMTPTokenGenerator
-        | Literal[Default.token]
-        | None = Default.token,
-        local_hostname: str | Literal[Default.token] | None = Default.token,
-        source_address: tuple[str, int] | Literal[Default.token] | None = Default.token,
+        hostname: str | UNSET | None = UNSET,
+        port: int | UNSET | None = UNSET,
+        username: str | bytes | UNSET | None = UNSET,
+        password: str | bytes | UNSET | None = UNSET,
+        oauth_token_generator: SMTPTokenGenerator | UNSET | None = UNSET,
+        local_hostname: str | UNSET | None = UNSET,
+        source_address: tuple[str, int] | UNSET | None = UNSET,
         use_tls: bool | None = None,
-        start_tls: bool | Literal[Default.token] | None = Default.token,
+        start_tls: bool | UNSET | None = UNSET,
         validate_certs: bool | None = None,
-        client_cert: str | Literal[Default.token] | None = Default.token,
-        client_key: str | Literal[Default.token] | None = Default.token,
-        tls_context: ssl.SSLContext | Literal[Default.token] | None = Default.token,
-        cert_bundle: str | Literal[Default.token] | None = Default.token,
-        socket_path: SocketPathType | Literal[Default.token] | None = Default.token,
-        sock: socket.socket | Literal[Default.token] | None = Default.token,
+        client_cert: str | UNSET | None = UNSET,
+        client_key: str | UNSET | None = UNSET,
+        tls_context: ssl.SSLContext | UNSET | None = UNSET,
+        cert_bundle: str | UNSET | None = UNSET,
+        socket_path: SocketPathType | UNSET | None = UNSET,
+        sock: socket.socket | UNSET | None = UNSET,
     ) -> None:
         """Update our configuration from the kwargs provided.
 
         This method can be called multiple times.
         """
-        if hostname is not Default.token:
+        if hostname is not UNSET:
             self.hostname = hostname
         if use_tls is not None:
             self.use_tls = use_tls
-        if start_tls is not Default.token:
+        if start_tls is not UNSET:
             self._start_tls_on_connect = start_tls
         if validate_certs is not None:
             self.validate_certs = validate_certs
-        if port is not Default.token:
+        if port is not UNSET:
             self.port = port
-        if username is not Default.token:
+        if username is not UNSET:
             self._login_username = username
-        if password is not Default.token:
+        if password is not UNSET:
             self._login_password = password
-        if oauth_token_generator is not Default.token:
+        if oauth_token_generator is not UNSET:
             self._oauth_token_generator = oauth_token_generator
 
-        if local_hostname is not Default.token:
+        if local_hostname is not UNSET:
             self.local_hostname = local_hostname
-        if source_address is not Default.token:
+        if source_address is not UNSET:
             self.source_address = source_address
-        if client_cert is not Default.token:
+        if client_cert is not UNSET:
             self.client_cert = client_cert
-        if client_key is not Default.token:
+        if client_key is not UNSET:
             self.client_key = client_key
-        if tls_context is not Default.token:
+        if tls_context is not UNSET:
             self.tls_context = tls_context
-        if cert_bundle is not Default.token:
+        if cert_bundle is not UNSET:
             self.cert_bundle = cert_bundle
-        if socket_path is not Default.token:
+        if socket_path is not UNSET:
             self.socket_path = socket_path
-        if sock is not Default.token:
+        if sock is not UNSET:
             self.sock = sock
 
     def _validate_config(self) -> None:
@@ -395,25 +393,23 @@ class SMTP:
     async def connect(
         self,
         *,
-        hostname: str | Literal[Default.token] | None = Default.token,
-        port: int | Literal[Default.token] | None = Default.token,
-        username: str | bytes | Literal[Default.token] | None = Default.token,
-        password: str | bytes | Literal[Default.token] | None = Default.token,
-        oauth_token_generator: SMTPTokenGenerator
-        | Literal[Default.token]
-        | None = Default.token,
-        local_hostname: str | Literal[Default.token] | None = Default.token,
-        source_address: tuple[str, int] | Literal[Default.token] | None = Default.token,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        hostname: str | UNSET | None = UNSET,
+        port: int | UNSET | None = UNSET,
+        username: str | bytes | UNSET | None = UNSET,
+        password: str | bytes | UNSET | None = UNSET,
+        oauth_token_generator: SMTPTokenGenerator | UNSET | None = UNSET,
+        local_hostname: str | UNSET | None = UNSET,
+        source_address: tuple[str, int] | UNSET | None = UNSET,
+        timeout: float | UNSET | None = UNSET,
         use_tls: bool | None = None,
-        start_tls: bool | Literal[Default.token] | None = Default.token,
+        start_tls: bool | UNSET | None = UNSET,
         validate_certs: bool | None = None,
-        client_cert: str | Literal[Default.token] | None = Default.token,
-        client_key: str | Literal[Default.token] | None = Default.token,
-        tls_context: ssl.SSLContext | Literal[Default.token] | None = Default.token,
-        cert_bundle: str | Literal[Default.token] | None = Default.token,
-        socket_path: SocketPathType | Literal[Default.token] | None = Default.token,
-        sock: socket.socket | Literal[Default.token] | None = Default.token,
+        client_cert: str | UNSET | None = UNSET,
+        client_key: str | UNSET | None = UNSET,
+        tls_context: ssl.SSLContext | UNSET | None = UNSET,
+        cert_bundle: str | UNSET | None = UNSET,
+        socket_path: SocketPathType | UNSET | None = UNSET,
+        sock: socket.socket | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Initialize a connection to the server. Options provided to
@@ -498,7 +494,7 @@ class SMTP:
                 self.local_hostname = await self._get_default_local_hostname()
 
             response = await self._create_connection(
-                timeout=self.timeout if timeout is Default.token else timeout
+                timeout=self.timeout if timeout is UNSET else timeout
             )
             await self._maybe_start_tls_on_connect()
             await self._maybe_login_on_connect()
@@ -629,7 +625,7 @@ class SMTP:
     async def execute_command(
         self,
         *args: bytes,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Check that we're connected, if we got a timeout value, and then
@@ -642,7 +638,7 @@ class SMTP:
 
         try:
             response = await self.protocol.execute_command(
-                *args, timeout=self.timeout if timeout is Default.token else timeout
+                *args, timeout=self.timeout if timeout is UNSET else timeout
             )
         except (SMTPServerDisconnected, SMTPTimeoutError):
             # A read timeout leaves the protocol desynced (a partial buffer and
@@ -747,7 +743,7 @@ class SMTP:
         self,
         *,
         hostname: str | None = None,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send the SMTP HELO command.
@@ -776,9 +772,7 @@ class SMTP:
 
         return response
 
-    async def help(
-        self, *, timeout: float | Literal[Default.token] | None = Default.token
-    ) -> str:
+    async def help(self, *, timeout: float | UNSET | None = UNSET) -> str:
         """
         Send the SMTP HELP command, which responds with help text.
 
@@ -796,9 +790,7 @@ class SMTP:
 
         return response.message
 
-    async def rset(
-        self, *, timeout: float | Literal[Default.token] | None = Default.token
-    ) -> SMTPResponse:
+    async def rset(self, *, timeout: float | UNSET | None = UNSET) -> SMTPResponse:
         """
         Send an SMTP RSET command, which resets the server's envelope
         (the envelope contains the sender, recipient, and mail data).
@@ -813,9 +805,7 @@ class SMTP:
 
         return response
 
-    async def noop(
-        self, *, timeout: float | Literal[Default.token] | None = Default.token
-    ) -> SMTPResponse:
+    async def noop(self, *, timeout: float | UNSET | None = UNSET) -> SMTPResponse:
         """
         Send an SMTP NOOP command, which does nothing.
 
@@ -835,7 +825,7 @@ class SMTP:
         /,
         *,
         options: Iterable[str] | None = None,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send an SMTP VRFY command, which tests an address for validity.
@@ -876,7 +866,7 @@ class SMTP:
         /,
         *,
         options: Iterable[str] | None = None,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send an SMTP EXPN command, which expands a mailing list.
@@ -907,9 +897,7 @@ class SMTP:
 
         return response
 
-    async def quit(
-        self, *, timeout: float | Literal[Default.token] | None = Default.token
-    ) -> SMTPResponse:
+    async def quit(self, *, timeout: float | UNSET | None = UNSET) -> SMTPResponse:
         """
         Send the SMTP QUIT command, which closes the connection.
         Also closes the connection from our side after a response is received.
@@ -931,7 +919,7 @@ class SMTP:
         *,
         options: Iterable[str] | None = None,
         encoding: str = "ascii",
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send an SMTP MAIL command, which specifies the message sender and
@@ -964,7 +952,7 @@ class SMTP:
         *,
         options: Iterable[str] | None = None,
         encoding: str = "ascii",
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send an SMTP RCPT command, which specifies a single recipient for
@@ -996,7 +984,7 @@ class SMTP:
         message: str | bytes,
         /,
         *,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send an SMTP DATA command, followed by the message given.
@@ -1010,7 +998,7 @@ class SMTP:
         if self.protocol is None:
             raise SMTPServerDisconnected("Connection lost")
 
-        if timeout is Default.token:
+        if timeout is UNSET:
             timeout = self.timeout
 
         if isinstance(message, str):
@@ -1036,7 +1024,7 @@ class SMTP:
         self,
         *,
         hostname: str | None = None,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Send the SMTP EHLO command.
@@ -1102,11 +1090,11 @@ class SMTP:
         *,
         server_hostname: str | None = None,
         validate_certs: bool | None = None,
-        client_cert: str | Literal[Default.token] | None = Default.token,
-        client_key: str | Literal[Default.token] | None = Default.token,
-        cert_bundle: str | Literal[Default.token] | None = Default.token,
-        tls_context: ssl.SSLContext | Literal[Default.token] | None = Default.token,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        client_cert: str | UNSET | None = UNSET,
+        client_key: str | UNSET | None = UNSET,
+        cert_bundle: str | UNSET | None = UNSET,
+        tls_context: ssl.SSLContext | UNSET | None = UNSET,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Puts the connection to the SMTP server into TLS mode.
@@ -1155,7 +1143,7 @@ class SMTP:
         if server_hostname is None and self.sock is None and self.socket_path is None:
             server_hostname = "localhost"
 
-        if timeout is Default.token:
+        if timeout is UNSET:
             timeout = self.timeout
 
         tls_context = await self._get_tls_context()
@@ -1204,7 +1192,7 @@ class SMTP:
         username: str | bytes,
         password: str | bytes,
         /,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Tries to login with supported auth methods.
@@ -1263,9 +1251,7 @@ class SMTP:
 
         return response
 
-    async def _cancel_auth(
-        self, timeout: float | Literal[Default.token] | None
-    ) -> None:
+    async def _cancel_auth(self, timeout: float | UNSET | None) -> None:
         """
         Cancel an unfinished AUTH exchange (RFC 4954 section 4). Otherwise the
         server would treat the next command as an answer to its challenge.
@@ -1278,7 +1264,7 @@ class SMTP:
     async def _check_auth_response(
         self,
         response: SMTPResponse,
-        timeout: float | Literal[Default.token] | None,
+        timeout: float | UNSET | None,
     ) -> SMTPResponse:
         """
         Check the final response to an AUTH exchange.
@@ -1299,7 +1285,7 @@ class SMTP:
         password: str | bytes,
         /,
         *,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         CRAM-MD5 auth uses the password as a shared secret to MD5 the server's
@@ -1339,7 +1325,7 @@ class SMTP:
         password: str | bytes,
         /,
         *,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         PLAIN auth encodes the username and password in one Base64 encoded
@@ -1369,7 +1355,7 @@ class SMTP:
         password: str | bytes,
         /,
         *,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         LOGIN auth sends the Base64 encoded username and password in sequence.
@@ -1419,7 +1405,7 @@ class SMTP:
         access_token: str | bytes,
         /,
         *,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         XOAUTH2 auth for OAuth2 access tokens (e.g., Gmail, Outlook).
@@ -1457,7 +1443,7 @@ class SMTP:
         *,
         mail_options: Iterable[str] | None = None,
         rcpt_options: Iterable[str] | None = None,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> tuple[dict[str, SMTPResponse], str]:
         """
         This command performs an entire mail transaction.
@@ -1606,7 +1592,7 @@ class SMTP:
         recipients: Sequence[str],
         options: Iterable[str],
         encoding: str = "ascii",
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> dict[str, SMTPResponse]:
         """
         Send the recipients given to the server. Used as part of
@@ -1644,7 +1630,7 @@ class SMTP:
         recipients: str | Sequence[str] | None = None,
         mail_options: Iterable[str] | None = None,
         rcpt_options: Iterable[str] | None = None,
-        timeout: float | Literal[Default.token] | None = Default.token,
+        timeout: float | UNSET | None = UNSET,
     ) -> tuple[dict[str, SMTPResponse], str]:
         r"""
         Sends an :py:class:`email.message.EmailMessage` object.
