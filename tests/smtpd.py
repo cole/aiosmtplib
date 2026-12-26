@@ -3,7 +3,6 @@ Implements handlers required on top of aiosmtpd for testing.
 """
 
 import asyncio
-import logging
 from email.errors import HeaderParseError
 from email.message import EmailMessage, Message
 from typing import Any
@@ -14,9 +13,6 @@ from aiosmtpd.smtp import SMTP as SMTPD
 from aiosmtpd.smtp import Envelope, Session, _Missing
 
 from aiosmtplib import SMTPStatus
-
-
-log = logging.getLogger("mail.log")
 
 
 class RecordingHandler(MessageHandler):

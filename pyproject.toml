@@ -144,7 +144,6 @@ strict = ["src/aiosmtplib"]
 exclude = [
     "tests/test_*.py",
     "tests/auth.py",
-    "tests/compat.py",
     "tests/conftest.py",
     "tests/smtpd.py",
 ]
