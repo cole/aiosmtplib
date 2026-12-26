@@ -3,7 +3,6 @@ Email message and address formatting/parsing functions.
 """
 
 import copy
-import email.charset
 import email.generator
 import email.header
 import email.headerregistry
@@ -25,9 +24,6 @@ __all__ = (
 )
 
 
-SPECIALS_REGEX = re.compile(r'[][\\()<>@,:;".]')
-ESCAPES_REGEX = re.compile(r'[\\"]')
-UTF8_CHARSET = email.charset.Charset("utf-8")
 # Characters that would end the address on an SMTP command line (or start a
 # new command), and so can't appear in a mailbox outside of a quoted-string
 # local part. Whitespace here includes CR/LF, so this also serves as a first

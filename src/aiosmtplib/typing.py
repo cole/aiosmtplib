@@ -8,7 +8,6 @@ __all__ = (
     "SMTPStatus",
     "SMTPTokenGenerator",
     "SocketPathType",
-    "_default",
 )
 
 SMTPTokenGenerator = Callable[[], Awaitable[str]]
@@ -22,9 +21,6 @@ class Default(enum.Enum):
     """
 
     token = 0
-
-
-_default = Default.token
 
 
 @enum.unique
