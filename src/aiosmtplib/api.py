@@ -2,6 +2,7 @@
 Main public API.
 """
 
+import asyncio
 import email.message
 import socket
 import ssl
@@ -13,7 +14,7 @@ from .smtp import DEFAULT_TIMEOUT, SMTP
 from .typing import SMTPTokenGenerator, SocketPathType
 
 
-__all__ = ("send",)
+__all__ = ("send", "send_sync")
 
 
 async def send(
@@ -145,3 +146,64 @@ async def send(
             )
 
     return result
+
+
+def send_sync(
+    message: email.message.EmailMessage | email.message.Message | str | bytes,
+    /,
+    *,
+    sender: str | None = None,
+    recipients: str | Sequence[str] | None = None,
+    mail_options: Sequence[str] | None = None,
+    rcpt_options: Sequence[str] | None = None,
+    hostname: str | None = "localhost",
+    port: int | None = None,
+    username: str | bytes | None = None,
+    password: str | bytes | None = None,
+    oauth_token_generator: SMTPTokenGenerator | None = None,
+    local_hostname: str | None = None,
+    source_address: tuple[str, int] | None = None,
+    timeout: float | None = DEFAULT_TIMEOUT,
+    use_tls: bool = False,
+    start_tls: bool | None = None,
+    validate_certs: bool = True,
+    client_cert: str | None = None,
+    client_key: str | None = None,
+    tls_context: ssl.SSLContext | None = None,
+    cert_bundle: str | None = None,
+    socket_path: SocketPathType | None = None,
+    sock: socket.socket | None = None,
+) -> tuple[dict[str, SMTPResponse], str]:
+    """
+    Synchronous version of :func:`send`, for use in code that isn't async. Starts an
+    event loop to connect, send the message, and disconnect. Accepts the same
+    arguments as :func:`send`.
+
+    :raises RuntimeError: called from a running event loop
+    """
+    return asyncio.run(
+        send(
+            message,
+            sender=sender,
+            recipients=recipients,
+            mail_options=mail_options,
+            rcpt_options=rcpt_options,
+            hostname=hostname,
+            port=port,
+            username=username,
+            password=password,
+            oauth_token_generator=oauth_token_generator,
+            local_hostname=local_hostname,
+            source_address=source_address,
+            timeout=timeout,
+            use_tls=use_tls,
+            start_tls=start_tls,
+            validate_certs=validate_certs,
+            client_cert=client_cert,
+            client_key=client_key,
+            tls_context=tls_context,
+            cert_bundle=cert_bundle,
+            socket_path=socket_path,
+            sock=sock,
+        )
+    )

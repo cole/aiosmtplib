@@ -22,6 +22,7 @@ Changelog
   after an attempt fails, so that the next method isn't read as one
 - Bugfix: ``login`` falls back to other methods if MD5 is unavailable (e.g. in FIPS
   mode), instead of raising ``ValueError`` from CRAM-MD5
+- Feature: added ``send_sync``, a synchronous version of ``send``
 - Bugfix: connecting a client that is in use on another event loop now raises
   ``SMTPException``, and a disconnected client can always be reused on a new event
   loop. Previously, this could raise ``RuntimeError`` or hang. This includes

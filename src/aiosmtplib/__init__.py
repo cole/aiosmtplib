@@ -10,7 +10,7 @@ The Dragon De Monsyne <dragondm@integral.org>
 Author: Cole Maclean <hi@colemaclean.dev>
 """
 
-from .api import send
+from .api import send, send_sync
 from .errors import (
     SMTPAuthenticationError,
     SMTPConnectError,
@@ -39,6 +39,7 @@ __license__ = "MIT"
 __copyright__ = "Copyright 2022 Cole Maclean"
 __all__ = (
     "send",
+    "send_sync",
     "SMTP",
     "SMTPResponse",
     "SMTPStatus",

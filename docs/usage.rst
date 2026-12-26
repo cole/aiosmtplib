@@ -101,6 +101,27 @@ as part of the message text.
     asyncio.run(send_hello_world())
 
 
+Sending Without asyncio
+-----------------------
+
+Use :func:`send_sync` to send a message from code that isn't async. It accepts the
+same arguments as :func:`send`, and can't be called from a running event loop.
+
+.. testcode::
+
+    from email.message import EmailMessage
+
+    import aiosmtplib
+
+    message = EmailMessage()
+    message["From"] = "root@localhost"
+    message["To"] = "somebody@example.com"
+    message["Subject"] = "Hello World!"
+    message.set_content("Sent via aiosmtplib")
+
+    aiosmtplib.send_sync(message, hostname="127.0.0.1", port=1025)
+
+
 Connecting Over TLS/SSL
 -----------------------
 

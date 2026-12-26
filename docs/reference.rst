@@ -14,6 +14,8 @@ Use the :func:`aiosmtplib.send` coroutine in most cases when you want to send a 
 
 .. autofunction:: aiosmtplib.send
 
+.. autofunction:: aiosmtplib.send_sync
+
 
 The SMTP Class
 --------------

@@ -3,8 +3,28 @@ Sync method tests.
 """
 
 import email.message
+import inspect
 
-from aiosmtplib import SMTP
+from aiosmtplib import SMTP, send, send_sync
+
+
+def test_send_sync(
+    hostname: str,
+    smtpd_server_threaded_port: int,
+    message: email.message.EmailMessage,
+    received_messages: list[email.message.EmailMessage],
+) -> None:
+    errors, response = send_sync(
+        message, hostname=hostname, port=smtpd_server_threaded_port, start_tls=False
+    )
+
+    assert not errors
+    assert response != ""
+    assert len(received_messages) == 1
+
+
+def test_send_sync_signature_matches_send() -> None:
+    assert inspect.signature(send_sync) == inspect.signature(send)
 
 
 def test_sendmail_sync(
