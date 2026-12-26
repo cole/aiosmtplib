@@ -30,6 +30,8 @@ Changelog
   loop. Previously, this could raise ``RuntimeError`` or hang. This includes
   overlapping ``sendmail_sync`` or ``send_message_sync`` calls from multiple threads
 - Docs: documented thread safety, and declared support for free-threaded Python
+- Bugfix: closing a client while other tasks are waiting to connect no longer raises
+  ``RuntimeError`` on Python 3.16
 
 
 5.1.5

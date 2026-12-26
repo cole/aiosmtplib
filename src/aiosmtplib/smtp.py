@@ -5,6 +5,7 @@ Implements SMTP, ESMTP & Auth methods.
 """
 
 import asyncio
+import contextlib
 import email.message
 import socket
 import ssl
@@ -712,8 +713,10 @@ class SMTP:
             # Reset ESMTP state
             self._reset_server_state()
 
-            if self._connect_lock is not None and self._connect_lock.locked():
-                self._connect_lock.release()
+            if self._connect_lock is not None:
+                # On Python 3.16+, locked() is also true for a free lock with waiters
+                with contextlib.suppress(RuntimeError):
+                    self._connect_lock.release()
 
     def get_transport_info(self, key: str) -> Any:
         """
