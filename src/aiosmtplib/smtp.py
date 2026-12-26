@@ -1226,6 +1226,7 @@ class SMTP:
 
         response: SMTPResponse | None = None
         exception: SMTPAuthenticationError | None = None
+        failures: list[str] = []
         for auth_name in self.supported_auth_methods:
             method_name = f"auth_{auth_name.replace('-', '')}"
             try:
@@ -1240,6 +1241,9 @@ class SMTP:
                 if exc.code == SMTPStatus.bad_command_sequence:
                     # Already authenticated (RFC 4954 section 4)
                     return SMTPResponse(exc.code, exc.message)
+                for failure in failures:
+                    exc.add_note(failure)
+                failures.append(f"{auth_name} also failed: {exc.code} {exc.message}")
                 exception = exc
             except SMTPServerDisconnected as exc:
                 # Some servers (e.g. Gmail, Mailgun) close the connection right

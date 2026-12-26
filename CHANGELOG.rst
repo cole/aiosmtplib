@@ -36,6 +36,8 @@ Changelog
 - Bugfix: closing a client while other tasks are waiting to connect no longer raises
   ``RuntimeError`` on Python 3.16
 - CI: test on 3.16 alphas (standard and free-threaded)
+- Feature: if every method fails, the error raised by ``login`` has a note (see
+  ``BaseException.add_note``) for each earlier failure, shown in the traceback
 - Bugfix: ``send_message`` and ``send`` now use ``SMTPUTF8`` for an ``EmailMessage``
   with a non-ASCII address in any address header (e.g. ``Reply-To``), and raise
   ``SMTPNotSupported`` if the server doesn't support it. Previously, only the sender

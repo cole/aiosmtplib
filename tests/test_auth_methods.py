@@ -75,13 +75,19 @@ async def test_login_tries_all_methods(mock_auth: DummySMTPAuth) -> None:
 
 async def test_login_all_methods_fail_raises_error(mock_auth: DummySMTPAuth) -> None:
     responses = [
-        FAILURE_RESPONSE,  # CRAM-MD5
-        FAILURE_RESPONSE,  # PLAIN
+        SMTPResponse(SMTPStatus.auth_failed, "Account locked"),  # CRAM-MD5
+        SMTPResponse(SMTPStatus.unrecognized_parameters, "Syntax"),  # PLAIN
         FAILURE_RESPONSE,  # LOGIN
     ]
     mock_auth.responses.extend(responses)
-    with pytest.raises(SMTPAuthenticationError):
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
         await mock_auth.login("username", "bogus")
+
+    assert excinfo.value.args == FAILURE_RESPONSE
+    assert excinfo.value.__notes__ == [
+        "cram-md5 also failed: 535 Account locked",
+        "plain also failed: 501 Syntax",
+    ]
 
 
 async def test_login_disconnect_after_failure_raises_auth_error(
