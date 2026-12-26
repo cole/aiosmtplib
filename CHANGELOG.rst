@@ -32,6 +32,7 @@ Changelog
 - Docs: documented thread safety, and declared support for free-threaded Python
 - Bugfix: closing a client while other tasks are waiting to connect no longer raises
   ``RuntimeError`` on Python 3.16
+- CI: test on 3.16 alphas (standard and free-threaded)
 
 
 5.1.5

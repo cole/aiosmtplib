@@ -88,7 +88,7 @@ jobs:
       python_version:
         type: enum
         description: "uv python version request (t suffix = free-threaded)"
-        enum: ["3.11", "3.12", "3.13", "3.14", "3.15", "3.14t", "3.15t"]
+        enum: ["3.11", "3.12", "3.13", "3.14", "3.15", "3.16", "3.14t", "3.15t", "3.16t"]
       event_loop:
         type: enum
         description: "event loop type"
@@ -101,6 +101,13 @@ jobs:
       - checkout
       - attach_workspace:
           at: dist
+      - when:
+          condition:
+            matches:
+              pattern: "^3\\.16t?$"
+              value: <<parameters.python_version>>
+          steps:
+            - run: echo 'export UV_OVERRIDE=.circleci/overrides-3.16.txt' >> "$BASH_ENV"
       - run: uv python install <<parameters.python_version>>
       - run: uv venv --python=<<parameters.python_version>>
       - run: uv run --no-project -- python -VV
@@ -264,6 +271,17 @@ workflows:
           requires:
             - build
             - "test-asyncio-<< matrix.python_version >>"
+      # 3.16 is an alpha, so the coverage job does not depend on it.
+      - test:
+          <<: *base-job
+          name: "test-<< matrix.event_loop >>-<< matrix.python_version >>"
+          matrix:
+            alias: "test-cpython-prerelease"
+            parameters:
+              event_loop: ["asyncio", "uvloop"]
+              python_version: ["3.16", "3.16t"]
+          requires:
+            - build
       - coverage:
           <<: *base-job
           requires:

@@ -1,0 +1,4 @@
+# Unreleased fixes needed to install and run the tests on Python 3.16.
+# Drop each line once a release supports 3.16.
+cffi @ git+https://github.com/python-cffi/cffi@809c8648bdc540a5312e70e9b3364961ac802938
+pytest-asyncio @ git+https://github.com/pytest-dev/pytest-asyncio@fbfa79975a85bad743664902625aeaa5d0febdcd
