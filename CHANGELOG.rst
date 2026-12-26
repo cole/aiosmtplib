@@ -23,7 +23,8 @@ Changelog
   after an attempt fails, so that the next method isn't read as one
 - Bugfix: ``login`` falls back to other methods if MD5 is unavailable (e.g. in FIPS
   mode), instead of raising ``ValueError`` from CRAM-MD5
-- Feature: added ``send_sync``, a synchronous version of ``send``
+- Feature: added ``send_sync``, a synchronous version of ``send``. Pass
+  ``loop_factory`` to use another event loop implementation, such as uvloop
 - Deprecation: ``SMTP.sendmail_sync`` and ``SMTP.send_message_sync`` are deprecated,
   and will be removed in 7.0. Use ``send_sync`` instead
 - Bugfix: connecting a client that is in use on another event loop now raises

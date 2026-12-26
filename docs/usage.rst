@@ -121,6 +121,12 @@ same arguments as :func:`send`, and can't be called from a running event loop.
 
     aiosmtplib.send_sync(message, hostname="127.0.0.1", port=1025)
 
+To use a different event loop implementation, such as uvloop, pass ``loop_factory``:
+
+.. code-block:: python
+
+    aiosmtplib.send_sync(message, loop_factory=uvloop.new_event_loop)
+
 
 Connecting Over TLS/SSL
 -----------------------

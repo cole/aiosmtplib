@@ -1,5 +1,6 @@
 # pyright: strict
 
+import asyncio
 import email.message
 import pathlib
 import socket
@@ -66,6 +67,7 @@ def send_sync_all_options() -> None:
         cert_bundle="test",
         socket_path=pathlib.PurePath("/tmp/foo"),
         sock=socket.socket(),
+        loop_factory=asyncio.new_event_loop,
     )
 
 
