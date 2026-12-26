@@ -1690,8 +1690,16 @@ class SMTP:
             elif "smtputf8" not in [option.lower() for option in mail_options]:
                 mail_options.append("SMTPUTF8")
 
-        if self.supports_extension("8BITMIME"):
-            if "body=8bitmime" not in [option.lower() for option in mail_options]:
+        body_option = next(
+            (
+                option.lower()
+                for option in mail_options
+                if option.lower().startswith("body=")
+            ),
+            None,
+        )
+        if self.supports_extension("8BITMIME") and body_option != "body=7bit":
+            if body_option is None:
                 mail_options.append("BODY=8BITMIME")
             cte_type = "8bit"
         else:

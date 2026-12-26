@@ -45,6 +45,9 @@ Changelog
   ``SMTPNotSupported`` if the server doesn't support it. Previously, only the sender
   and recipients were checked; other addresses were encoded incorrectly, or raised
   ``HeaderWriteError`` on Python 3.15
+- Bugfix: ``send_message`` and ``send`` no longer append ``BODY=8BITMIME`` when
+  ``mail_options`` already specifies a ``BODY=`` parameter, and serialize with 7-bit
+  transfer encoding when ``BODY=7BIT`` is given
 
 
 5.1.5
