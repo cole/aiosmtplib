@@ -20,7 +20,6 @@ from aiosmtplib import (
 )
 
 from .smtpd import (
-    mock_response_done_then_close,
     mock_response_delayed_close,
     mock_response_unavailable,
     mock_response_disconnect,
@@ -288,7 +287,7 @@ async def test_connect_error_leaves_client_reusable(
         await client.connect()
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_done_then_close)
+@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_disconnect)
 async def test_server_unexpected_disconnect_on_command_then_reconnect(
     smtp_client: SMTP,
 ) -> None:
