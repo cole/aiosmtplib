@@ -196,3 +196,19 @@ next.
 
 If you have a lot of emails to send, consider creating multiple connections
 (:class:`SMTP` instances) and splitting the work between them.
+
+
+Threads and Event Loops
+-----------------------
+
+aiosmtplib supports free-threaded Python. With or without the GIL, use a separate
+:class:`SMTP` instance for each thread or event loop. An
+:py:class:`ssl.SSLContext` can be shared between them, as long as it isn't
+modified while in use.
+
+A connected client belongs to the event loop it was connected on. Connecting it
+from another loop raises :exc:`.SMTPException` until it has been disconnected.
+Other methods must only be called from the loop that the client is connected on.
+
+:func:`send_sync` uses a new client for each call, so it can be called from multiple
+threads in parallel.

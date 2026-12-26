@@ -29,6 +29,7 @@ Changelog
   ``SMTPException``, and a disconnected client can always be reused on a new event
   loop. Previously, this could raise ``RuntimeError`` or hang. This includes
   overlapping ``sendmail_sync`` or ``send_message_sync`` calls from multiple threads
+- Docs: documented thread safety, and declared support for free-threaded Python
 
 
 5.1.5

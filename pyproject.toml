@@ -18,6 +18,7 @@ classifiers = [
     "Intended Audience :: Developers",
     "Natural Language :: English",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: Free Threading :: 3 - Stable",
     "Topic :: Communications",
     "Topic :: Communications :: Email",
     "Topic :: Software Development :: Libraries",
