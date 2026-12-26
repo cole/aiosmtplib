@@ -5,6 +5,8 @@ Tests for using clients from multiple threads and event loops.
 import asyncio
 import email.message
 import ssl
+import sys
+import sysconfig
 import threading
 from collections.abc import Callable, Generator
 from typing import Any
@@ -81,6 +83,15 @@ def smtpd_starttls_controller(
     yield controller
 
     controller.stop()
+
+
+@pytest.mark.skipif(
+    not sysconfig.get_config_var("Py_GIL_DISABLED"),
+    reason="requires a free-threaded build",
+)
+def test_gil_is_disabled() -> None:
+    # Importing an extension without free-threading support re-enables the GIL
+    assert not sys._is_gil_enabled()
 
 
 def test_send_sync_from_multiple_threads(

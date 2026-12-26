@@ -143,6 +143,22 @@ jobs:
           disable_search: true
           files: "coverage-results/coverage-cpython<<parameters.python_version>>-<<parameters.event_loop>>.xml"
           flags: "cpython<<parameters.python_version>>,<<parameters.event_loop>>"
+      - when:
+          condition:
+            matches:
+              pattern: "^.+t$"
+              value: <<parameters.python_version>>
+          steps:
+            - run: uv pip install pytest-run-parallel
+            - run: |
+                uv run --no-project -- python -m pytest \
+                  --parallel-threads=4 \
+                  --override-ini=pythonpath= \
+                  --hypothesis-profile $HYPOTHESIS_PROFILE \
+                  tests/test_auth_utils.py \
+                  tests/test_email_utils.py \
+                  tests/test_esmtp_utils.py \
+                  tests/test_response.py
 
   test-pypy:
     executor:
