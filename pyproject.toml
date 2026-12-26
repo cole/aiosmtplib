@@ -37,6 +37,10 @@ uvloop = ["uvloop>=0.18"]
 [tool.hatch.version]
 path = "src/aiosmtplib/__init__.py"
 
+[tool.uv]
+# Rebuild for `uvx --with .` when the source changes, not just pyproject.toml.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
+
 [tool.poe.tasks]
 lint = { cmd = "uvx ruff check src tests", help = "Lint with ruff" }
 format = { cmd = "uvx ruff format src tests", help = "Format with ruff" }
