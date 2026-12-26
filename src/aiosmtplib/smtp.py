@@ -9,6 +9,7 @@ import email.message
 import socket
 import ssl
 import threading
+import warnings
 from collections.abc import Iterable, Sequence
 from types import TracebackType
 from typing import Any, Literal, Self
@@ -1722,7 +1723,15 @@ class SMTP:
         """
         Synchronous version of :meth:`.sendmail`. This method starts
         an event loop to connect, send the message, and disconnect.
+
+        .. deprecated:: 6.0.0
+            Use :func:`aiosmtplib.send_sync` instead.
         """
+        warnings.warn(
+            "SMTP.sendmail_sync is deprecated, use aiosmtplib.send_sync instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         async def sendmail_coroutine() -> tuple[dict[str, SMTPResponse], str]:
             async with self:
@@ -1736,7 +1745,15 @@ class SMTP:
         """
         Synchronous version of :meth:`.send_message`. This method
         starts an event loop to connect, send the message, and disconnect.
+
+        .. deprecated:: 6.0.0
+            Use :func:`aiosmtplib.send_sync` instead.
         """
+        warnings.warn(
+            "SMTP.send_message_sync is deprecated, use aiosmtplib.send_sync instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         async def send_message_coroutine() -> tuple[dict[str, SMTPResponse], str]:
             async with self:

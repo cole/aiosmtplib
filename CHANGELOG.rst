@@ -23,6 +23,8 @@ Changelog
 - Bugfix: ``login`` falls back to other methods if MD5 is unavailable (e.g. in FIPS
   mode), instead of raising ``ValueError`` from CRAM-MD5
 - Feature: added ``send_sync``, a synchronous version of ``send``
+- Deprecation: ``SMTP.sendmail_sync`` and ``SMTP.send_message_sync`` are deprecated,
+  and will be removed in 7.0. Use ``send_sync`` instead
 - Bugfix: connecting a client that is in use on another event loop now raises
   ``SMTPException``, and a disconnected client can always be reused on a new event
   loop. Previously, this could raise ``RuntimeError`` or hang. This includes
