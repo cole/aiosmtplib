@@ -1,4 +1,5 @@
-from aiosmtplib.smtp import SMTP, SMTP_PORT
+from aiosmtplib.api import send_sync
+from aiosmtplib.smtp import SMTP_PORT
 
 
 raw_hostname = input("SMTP server hostname [localhost]: ")  # nosec
@@ -22,9 +23,13 @@ message = "\n".join(lines)
 message_len = len(message.encode("utf-8"))
 print(f"Message length (bytes): {message_len}")
 
-smtp_client = SMTP(hostname=hostname or "localhost", port=port, start_tls=False)
-sendmail_errors, sendmail_response = smtp_client.sendmail_sync(
-    raw_sender, recipients, message
+errors, response = send_sync(
+    message,
+    sender=raw_sender,
+    recipients=recipients,
+    hostname=hostname,
+    port=port,
+    start_tls=False,
 )
 
-print(f"Server response: {sendmail_response}")
+print(f"Server response: {response}")

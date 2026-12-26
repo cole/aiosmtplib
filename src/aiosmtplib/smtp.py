@@ -10,7 +10,6 @@ import email.message
 import socket
 import ssl
 import threading
-import warnings
 from collections.abc import Iterable, Sequence
 from types import TracebackType
 from typing import Any, Literal, Self
@@ -21,6 +20,7 @@ from .auth import (
     auth_plain_encode,
     auth_xoauth2_encode,
 )
+from .compat import deprecated
 from .email import (
     extract_recipients,
     extract_sender,
@@ -1717,6 +1717,7 @@ class SMTP:
             timeout=timeout,
         )
 
+    @deprecated("SMTP.sendmail_sync is deprecated, use aiosmtplib.send_sync instead")
     def sendmail_sync(
         self, *args: Any, **kwargs: Any
     ) -> tuple[dict[str, SMTPResponse], str]:
@@ -1727,11 +1728,6 @@ class SMTP:
         .. deprecated:: 6.0.0
             Use :func:`aiosmtplib.send_sync` instead.
         """
-        warnings.warn(
-            "SMTP.sendmail_sync is deprecated, use aiosmtplib.send_sync instead",
-            DeprecationWarning,
-            stacklevel=2,
-        )
 
         async def sendmail_coroutine() -> tuple[dict[str, SMTPResponse], str]:
             async with self:
@@ -1739,6 +1735,9 @@ class SMTP:
 
         return asyncio.run(sendmail_coroutine())
 
+    @deprecated(
+        "SMTP.send_message_sync is deprecated, use aiosmtplib.send_sync instead"
+    )
     def send_message_sync(
         self, *args: Any, **kwargs: Any
     ) -> tuple[dict[str, SMTPResponse], str]:
@@ -1749,11 +1748,6 @@ class SMTP:
         .. deprecated:: 6.0.0
             Use :func:`aiosmtplib.send_sync` instead.
         """
-        warnings.warn(
-            "SMTP.send_message_sync is deprecated, use aiosmtplib.send_sync instead",
-            DeprecationWarning,
-            stacklevel=2,
-        )
 
         async def send_message_coroutine() -> tuple[dict[str, SMTPResponse], str]:
             async with self:
