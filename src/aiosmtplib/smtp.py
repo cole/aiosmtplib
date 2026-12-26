@@ -8,6 +8,7 @@ import asyncio
 import email.message
 import socket
 import ssl
+import threading
 from collections.abc import Iterable, Sequence
 from types import TracebackType
 from typing import Any, Literal, Self
@@ -197,10 +198,12 @@ class SMTP:
         self.supports_esmtp = False
         self.server_auth_methods: list[str] = []
         self._sendmail_lock: asyncio.Lock | None = None
+        self._loop_lock = threading.RLock()
 
         self._validate_config()
 
     async def __aenter__(self) -> Self:
+        self._claim_loop()
         if not self.is_connected:
             await self.connect()
 
@@ -365,6 +368,24 @@ class SMTP:
 
         return SMTP_PORT
 
+    def _claim_loop(self) -> asyncio.Lock:
+        """
+        Bind to the running event loop, unless in use on another one. Returns the
+        connect lock for the loop.
+        """
+        loop = asyncio.get_running_loop()
+        with self._loop_lock:
+            if self._connect_lock is None or self.loop is not loop:
+                if self._connect_lock is not None and self._connect_lock.locked():
+                    raise SMTPException("SMTP instance is in use on another event loop")
+
+                # asyncio locks can't be reused on a different loop
+                self.loop = loop
+                self._connect_lock = asyncio.Lock()
+                self._sendmail_lock = None
+
+            return self._connect_lock
+
     async def _get_default_local_hostname(self) -> str:
         return await asyncio.to_thread(socket.getfqdn)
 
@@ -437,6 +458,7 @@ class SMTP:
 
         :raises ValueError: mutually exclusive options provided
         """
+        connect_lock = self._claim_loop()
         self._update_settings_from_kwargs(
             hostname=hostname,
             port=port,
@@ -457,15 +479,16 @@ class SMTP:
         )
         self._validate_config()
 
-        self.loop = asyncio.get_running_loop()
-        if self._connect_lock is None:
-            self._connect_lock = asyncio.Lock()
-
         if self.is_connected:
             raise SMTPException("SMTP instance is already connected")
 
         # The lock is held until close(), serializing concurrent connect calls.
-        await self._connect_lock.acquire()
+        await connect_lock.acquire()
+        with self._loop_lock:
+            claimed = self._connect_lock is connect_lock
+        if not claimed:
+            connect_lock.release()
+            raise SMTPException("SMTP instance is in use on another event loop")
 
         try:
             if self.local_hostname is None:
@@ -667,19 +690,29 @@ class SMTP:
 
     def close(self) -> None:
         """
-        Closes the connection.
+        Closes the connection. Does nothing if the client is in use on another
+        event loop.
         """
-        if self.transport is not None and not self.transport.is_closing():
-            self.transport.close()
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
 
-        if self._connect_lock is not None and self._connect_lock.locked():
-            self._connect_lock.release()
+        with self._loop_lock:
+            if loop is not None and self.loop is not loop:
+                return
 
-        self.protocol = None
-        self.transport = None
+            if self.transport is not None and not self.transport.is_closing():
+                self.transport.close()
 
-        # Reset ESMTP state
-        self._reset_server_state()
+            self.protocol = None
+            self.transport = None
+
+            # Reset ESMTP state
+            self._reset_server_state()
+
+            if self._connect_lock is not None and self._connect_lock.locked():
+                self._connect_lock.release()
 
     def get_transport_info(self, key: str) -> Any:
         """
