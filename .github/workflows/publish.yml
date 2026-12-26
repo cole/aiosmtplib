@@ -19,6 +19,18 @@ jobs:
         with:
           name: dist
           path: dist/
+      - name: Extract release notes from changelog
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            $0 == version { found = 1; getline; next }
+            found && /^[0-9]+\.[0-9]+\.[0-9]+/ { exit }
+            found
+          ' CHANGELOG.rst > notes.md
+          grep -q '[^[:space:]]' notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
 
   testpypi:
     needs: build
@@ -47,3 +59,25 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes
+      - name: Publish GitHub release
+        run: |
+          gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body > generated.md
+          {
+            printf "## What's Changed\n"
+            cat notes.md
+            awk '/^## New Contributors/ || /^\*\*Full Changelog/ { found = 1 } found' generated.md
+          } > release.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file release.md
