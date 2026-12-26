@@ -559,7 +559,8 @@ class SMTP:
             )
 
         try:
-            transport, _ = await asyncio.wait_for(connect_coro, timeout=timeout)
+            async with asyncio.timeout(timeout):
+                transport, _ = await connect_coro
         except TimeoutError as exc:
             raise SMTPConnectTimeoutError(
                 f"Timed out connecting to {hostname} on port {port}"
