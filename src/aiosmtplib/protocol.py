@@ -457,7 +457,13 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             except SMTPServerDisconnected as exc:
                 # The server may have refused the message and disconnected
                 # without reading all of it; if so, raise its reply instead.
-                if self._response_waiter is not None and self._response_waiter.done():
+                if (
+                    self._response_waiter is not None
+                    and self._response_waiter.done()
+                    and not isinstance(
+                        self._response_waiter.exception(), SMTPServerDisconnected
+                    )
+                ):
                     response = await self.read_response()
                     if response.code != SMTPStatus.completed:
                         raise SMTPDataError(response.code, response.message) from exc

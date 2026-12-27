@@ -847,8 +847,11 @@ async def test_protocol_data_command_drain_connection_lost(
     await driver.wait_for_writes(2)
     driver.protocol.connection_lost(exc_class())
 
-    with pytest.raises(SMTPServerDisconnected):
+    with pytest.raises(SMTPServerDisconnected) as exc_info:
         await task
+
+    assert isinstance(exc_info.value.__cause__, exc_class)
+    assert exc_info.value.__context__ is exc_info.value.__cause__
 
 
 @pytest.mark.parametrize(
