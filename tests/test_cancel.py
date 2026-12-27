@@ -9,10 +9,10 @@ import pytest
 
 from aiosmtplib import SMTP, SMTPServerDisconnected, SMTPStatus
 
-from .smtpd import mock_response_delayed_ok
+from .smtpd import reply
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_delayed_ok)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply("250 all done", delay=1.0))
 async def test_cancelled_command_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -29,7 +29,7 @@ async def test_cancelled_command_closes_connection(smtp_client: SMTP) -> None:
         await smtp_client.noop()
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_delayed_ok)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply("250 all done", delay=1.0))
 async def test_cancelled_data_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
     await smtp_client.mail("j@example.com")
@@ -42,7 +42,7 @@ async def test_cancelled_data_closes_connection(smtp_client: SMTP) -> None:
 
 
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_delayed_ok)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply("250 all done", delay=1.0))
 async def test_cancelled_starttls_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -52,7 +52,7 @@ async def test_cancelled_starttls_closes_connection(smtp_client: SMTP) -> None:
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_delayed_ok)
+@pytest.mark.smtpd_mocks(smtp_EHLO=reply("250 all done", delay=1.0))
 async def test_cancel_while_waiting_for_command_lock_keeps_connection(
     smtp_client: SMTP,
 ) -> None:

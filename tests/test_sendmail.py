@@ -21,16 +21,7 @@ from aiosmtplib import (
 )
 from aiosmtplib.email import extract_addresses
 
-from .smtpd import (
-    mock_response_delayed_ok,
-    mock_response_done,
-    mock_response_ehlo_minimal,
-    mock_response_error_disconnect,
-    mock_response_bad_command_sequence,
-    mock_response_mailbox_unavailable,
-    mock_response_unavailable,
-    mock_response_unavailable_no_close,
-)
+from .smtpd import ehlo_reply, reply
 
 
 async def test_sendmail_simple_success(
@@ -95,7 +86,7 @@ async def test_sendmail_with_mail_option(
         assert response != ""
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_done)
+@pytest.mark.smtpd_mocks(smtp_EHLO=ehlo_reply("250 done"))
 async def test_sendmail_without_size_option(
     smtp_client: SMTP,
     sender_str: str,
@@ -183,7 +174,7 @@ async def test_sendmail_non_ascii_recipient_without_smtputf8(
         await smtp_client.sendmail("test@example.com", ["ok@example.com"], "blah")
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_minimal)
+@pytest.mark.smtpd_mocks(smtp_EHLO=ehlo_reply("250 HELP"))
 async def test_sendmail_non_ascii_message_str(
     smtp_client: SMTP,
     received_commands: list[tuple[str, tuple[Any, ...]]],
@@ -209,7 +200,7 @@ async def test_sendmail_no_recipients(
         await smtp_client.sendmail("test@example.com", ["ok@example.com"], "blah")
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_error_disconnect)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply("501 error", then="close"))
 async def test_sendmail_error_silent_rset_handles_disconnect(
     smtp_client: SMTP,
     sender_str: str,
@@ -221,7 +212,7 @@ async def test_sendmail_error_silent_rset_handles_disconnect(
             await smtp_client.sendmail(sender_str, [recipient_str], message_str)
 
 
-@pytest.mark.smtpd_mocks(smtp_MAIL=mock_response_mailbox_unavailable)
+@pytest.mark.smtpd_mocks(smtp_MAIL=reply("450 error"))
 async def test_rset_after_sendmail_error_response_to_mail(
     smtp_client: SMTP,
     received_commands: list[tuple[str, tuple[Any, ...]]],
@@ -243,7 +234,7 @@ async def test_rset_after_sendmail_error_response_to_mail(
         assert received_commands[-1][0] == "RSET"
 
 
-@pytest.mark.smtpd_mocks(smtp_RCPT=mock_response_mailbox_unavailable)
+@pytest.mark.smtpd_mocks(smtp_RCPT=reply("450 error"))
 async def test_rset_after_sendmail_error_response_to_rcpt(
     smtp_client: SMTP,
     received_commands: list[tuple[str, tuple[Any, ...]]],
@@ -265,7 +256,7 @@ async def test_rset_after_sendmail_error_response_to_rcpt(
         assert received_commands[-1][0] == "RSET"
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_bad_command_sequence)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply("503 error"))
 async def test_rset_after_sendmail_error_response_to_data(
     smtp_client: SMTP,
     sender_str: str,
@@ -289,7 +280,7 @@ async def test_rset_after_sendmail_error_response_to_data(
 
 
 @pytest.mark.smtpd_mocks(
-    smtp_RCPT=mock_response_mailbox_unavailable, smtp_RSET=mock_response_delayed_ok
+    smtp_RCPT=reply("450 error"), smtp_RSET=reply("250 all done", delay=1.0)
 )
 async def test_sendmail_error_silent_rset_handles_timeout(smtp_client: SMTP) -> None:
     async with smtp_client:
@@ -299,7 +290,7 @@ async def test_sendmail_error_silent_rset_handles_timeout(smtp_client: SMTP) -> 
             )
 
 
-@pytest.mark.smtpd_mocks(smtp_RCPT=mock_response_unavailable)
+@pytest.mark.smtpd_mocks(smtp_RCPT=reply("421 retry in 5 minutes", then="close"))
 async def test_sendmail_rcpt_unavailable_raises_response(smtp_client: SMTP) -> None:
     """
     A 421 closes the connection, so the remaining recipients can't be tried.
@@ -825,7 +816,7 @@ async def test_sendmail_size_option_not_duplicated(
     assert received_commands[1][1][1] == ["SIZE=42"]
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_unavailable_no_close)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply("421 retry in 5 minutes"))
 async def test_sendmail_data_unavailable_closes_connection(
     smtp_client: SMTP,
     received_commands: list[tuple[str, tuple[Any, ...]]],

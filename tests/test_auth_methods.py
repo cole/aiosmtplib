@@ -24,7 +24,7 @@ from aiosmtplib.response import SMTPResponse
 from aiosmtplib.typing import SMTPStatus
 
 from .auth import DummySMTPAuth
-from .smtpd import mock_response_auth_failed_disconnect
+from .smtpd import reply
 
 
 SUCCESS_RESPONSE = SMTPResponse(SMTPStatus.auth_successful, "OK")
@@ -456,7 +456,9 @@ async def test_login_tries_all_methods_with_server(
     await smtp_client.quit()
 
 
-@pytest.mark.smtpd_mocks(smtp_AUTH=mock_response_auth_failed_disconnect)
+@pytest.mark.smtpd_mocks(
+    smtp_AUTH=reply("535 Username and Password not accepted", then="close")
+)
 async def test_login_disconnect_after_failure_raises_auth_error(
     smtp_client: SMTP,
 ) -> None:

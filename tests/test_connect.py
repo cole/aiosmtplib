@@ -19,16 +19,7 @@ from aiosmtplib import (
     SMTPStatus,
 )
 
-from .smtpd import (
-    mock_response_delayed_close,
-    mock_response_unavailable,
-    mock_response_disconnect,
-    mock_response_ehlo_auth_plain,
-    mock_response_eof,
-    mock_response_quit_error,
-    mock_response_start_data_disconnect,
-    mock_response_tls_ready_disconnect,
-)
+from .smtpd import ehlo_reply, mock_response_delayed_close, reply
 
 
 async def close_during_read_response(smtpd: SMTPD, *args: Any, **kwargs: Any) -> None:
@@ -86,7 +77,7 @@ async def test_connect_while_connected_raises(
     assert response.code == SMTPStatus.completed
 
 
-@pytest.mark.smtpd_mocks(_handle_client=mock_response_unavailable)
+@pytest.mark.smtpd_mocks(_handle_client=reply("421 retry in 5 minutes", then="close"))
 async def test_bad_connect_response_raises_error(smtp_client: SMTP) -> None:
     with pytest.raises(SMTPConnectError):
         await smtp_client.connect()
@@ -95,7 +86,7 @@ async def test_bad_connect_response_raises_error(smtp_client: SMTP) -> None:
     assert smtp_client.protocol is None
 
 
-@pytest.mark.smtpd_mocks(_handle_client=mock_response_eof)
+@pytest.mark.smtpd_mocks(_handle_client=reply(then="eof"))
 async def test_eof_on_connect_raises_connect_error(smtp_client: SMTP) -> None:
     with pytest.raises(SMTPConnectError):
         await smtp_client.connect()
@@ -104,7 +95,7 @@ async def test_eof_on_connect_raises_connect_error(smtp_client: SMTP) -> None:
     assert smtp_client.protocol is None
 
 
-@pytest.mark.smtpd_mocks(_handle_client=mock_response_disconnect)
+@pytest.mark.smtpd_mocks(_handle_client=reply(then="close"))
 async def test_close_on_connect_raises_connect_error(smtp_client: SMTP) -> None:
     with pytest.raises(SMTPConnectError):
         await smtp_client.connect()
@@ -112,7 +103,7 @@ async def test_close_on_connect_raises_connect_error(smtp_client: SMTP) -> None:
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_unavailable)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply("421 retry in 5 minutes", then="close"))
 async def test_421_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -122,7 +113,7 @@ async def test_421_closes_connection(smtp_client: SMTP) -> None:
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_disconnect)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(then="close"))
 async def test_disconnected_server_raises_on_client_read(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -132,7 +123,7 @@ async def test_disconnected_server_raises_on_client_read(smtp_client: SMTP) -> N
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_eof)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(then="eof"))
 async def test_disconnected_server_raises_on_client_write(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -142,7 +133,7 @@ async def test_disconnected_server_raises_on_client_write(smtp_client: SMTP) -> 
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_disconnect)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply(then="close"))
 async def test_disconnected_server_raises_on_data_read(smtp_client: SMTP) -> None:
     await smtp_client.connect()
     await smtp_client.ehlo()
@@ -167,7 +158,7 @@ async def test_disconnected_server_raises_on_data_write(smtp_client: SMTP) -> No
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_disconnect)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply(then="close"))
 async def test_disconnected_server_raises_on_starttls(smtp_client: SMTP) -> None:
     await smtp_client.connect()
     await smtp_client.ehlo()
@@ -190,7 +181,7 @@ async def test_context_manager(
     assert not smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_disconnect)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(then="close"))
 async def test_context_manager_disconnect_handling(smtp_client: SMTP) -> None:
     """
     Exceptions can be raised, but the context manager should handle
@@ -283,7 +274,7 @@ async def test_connect_error_leaves_client_reusable(
         await client.connect()
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_disconnect)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(then="close"))
 async def test_server_unexpected_disconnect_on_command_then_reconnect(
     smtp_client: SMTP,
 ) -> None:
@@ -301,7 +292,7 @@ async def test_server_unexpected_disconnect_on_command_then_reconnect(
     assert smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_tls_ready_disconnect)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply("220 go for it", then="close"))
 async def test_server_unexpected_disconnect_on_starttls_then_reconnect(
     smtp_client: SMTP,
 ) -> None:
@@ -319,7 +310,7 @@ async def test_server_unexpected_disconnect_on_starttls_then_reconnect(
     assert smtp_client.is_connected
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_start_data_disconnect)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply("354 ok", then="close"))
 async def test_server_unexpected_disconnect_on_data_then_reconnect(
     smtp_client: SMTP,
 ) -> None:
@@ -409,7 +400,7 @@ async def test_connect_via_socket_path(
     assert response.code == SMTPStatus.completed
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_eof)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(then="eof"))
 async def test_disconnected_server_get_transport_info(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -420,7 +411,7 @@ async def test_disconnected_server_get_transport_info(smtp_client: SMTP) -> None
         smtp_client.get_transport_info("sslcontext")
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_eof)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(then="eof"))
 async def test_disconnected_server_data(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -463,7 +454,9 @@ def test_oauth_token_generator_without_username() -> None:
     assert client._oauth_token_generator is not None
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_auth_plain)
+@pytest.mark.smtpd_mocks(
+    smtp_EHLO=ehlo_reply("250-localhost\r\n250-STARTTLS\r\n250 AUTH PLAIN")
+)
 async def test_connect_with_oauth_token_generator_no_xoauth2_support(
     smtp_client: SMTP,
     smtpd_server: asyncio.AbstractServer,
@@ -519,7 +512,7 @@ async def test_connect_cancellation_releases_lock(
     await smtp_client.quit()
 
 
-@pytest.mark.smtpd_mocks(smtp_QUIT=mock_response_quit_error)
+@pytest.mark.smtpd_mocks(smtp_QUIT=reply("500 unexpected error"))
 async def test_aexit_closes_connection_on_non_221_quit(smtp_client: SMTP) -> None:
     async with smtp_client:
         pass

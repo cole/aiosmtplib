@@ -20,19 +20,7 @@ from aiosmtplib import (
     SMTPStatus,
 )
 
-from .smtpd import (
-    RecordingHandler,
-    mock_response_bad_command_sequence,
-    mock_response_bad_data,
-    mock_response_done,
-    mock_response_ehlo_full,
-    mock_response_expn,
-    mock_response_gibberish,
-    mock_response_syntax_error,
-    mock_response_syntax_error_and_cleanup,
-    mock_response_unavailable,
-    mock_response_unrecognized_command,
-)
+from .smtpd import RecordingHandler, ehlo_reply, reply
 
 
 async def test_helo_ok(smtp_client: SMTP) -> None:
@@ -77,7 +65,7 @@ async def test_helo_with_hostname_strips_whitespace(smtp_client: SMTP) -> None:
         assert response.code == SMTPStatus.completed
 
 
-@pytest.mark.smtpd_mocks(smtp_HELO=mock_response_unrecognized_command)
+@pytest.mark.smtpd_mocks(smtp_HELO=reply("500 error"))
 async def test_helo_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPHeloError) as exception_info:
@@ -127,7 +115,7 @@ async def test_ehlo_with_hostname_strips_whitespace(smtp_client: SMTP) -> None:
         assert response.code == SMTPStatus.completed
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_unrecognized_command)
+@pytest.mark.smtpd_mocks(smtp_EHLO=reply("500 error"))
 async def test_ehlo_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPHeloError) as exception_info:
@@ -135,7 +123,7 @@ async def test_ehlo_error(smtp_client: SMTP) -> None:
         assert exception_info.value.code == SMTPStatus.unrecognized_command
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_unrecognized_command)
+@pytest.mark.smtpd_mocks(smtp_EHLO=reply("500 error"))
 async def test_ehlo_error_does_not_set_supports_esmtp(smtp_client: SMTP) -> None:
     """
     Test that a failed EHLO response does not set supports_esmtp to True.
@@ -154,7 +142,11 @@ async def test_ehlo_error_does_not_set_supports_esmtp(smtp_client: SMTP) -> None
         assert smtp_client.esmtp_extensions == {}
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_full)
+@pytest.mark.smtpd_mocks(
+    smtp_EHLO=ehlo_reply(
+        "250-localhost\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-SIZE 512000\r\n250 ENHANCEDSTATUSCODES"
+    )
+)
 async def test_ehlo_parses_esmtp_extensions(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.ehlo()
@@ -166,7 +158,7 @@ async def test_ehlo_parses_esmtp_extensions(smtp_client: SMTP) -> None:
         assert not smtp_client.supports_extension("notreal")
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_done)
+@pytest.mark.smtpd_mocks(smtp_EHLO=ehlo_reply("250 done"))
 async def test_ehlo_with_no_extensions(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.ehlo()
@@ -183,7 +175,7 @@ async def test_ehlo_or_helo_if_needed_ehlo_success(smtp_client: SMTP) -> None:
         assert smtp_client.is_ehlo_or_helo_needed is False
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_unrecognized_command)
+@pytest.mark.smtpd_mocks(smtp_EHLO=reply("500 error"))
 async def test_ehlo_or_helo_if_needed_helo_success(smtp_client: SMTP) -> None:
     async with smtp_client:
         assert smtp_client.is_ehlo_or_helo_needed is True
@@ -194,8 +186,8 @@ async def test_ehlo_or_helo_if_needed_helo_success(smtp_client: SMTP) -> None:
 
 
 @pytest.mark.smtpd_mocks(
-    smtp_HELO=mock_response_unrecognized_command,
-    smtp_EHLO=mock_response_unrecognized_command,
+    smtp_HELO=reply("500 error"),
+    smtp_EHLO=reply("500 error"),
 )
 async def test_ehlo_or_helo_if_needed_neither_succeeds(smtp_client: SMTP) -> None:
     async with smtp_client:
@@ -206,7 +198,7 @@ async def test_ehlo_or_helo_if_needed_neither_succeeds(smtp_client: SMTP) -> Non
         assert exception_info.value.code == SMTPStatus.unrecognized_command
 
 
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_unavailable)
+@pytest.mark.smtpd_mocks(smtp_EHLO=reply("421 retry in 5 minutes", then="close"))
 async def test_ehlo_or_helo_if_needed_disconnect_after_ehlo(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPHeloError):
@@ -221,7 +213,7 @@ async def test_rset_ok(smtp_client: SMTP) -> None:
         assert response.message == "OK"
 
 
-@pytest.mark.smtpd_mocks(smtp_RSET=mock_response_bad_command_sequence)
+@pytest.mark.smtpd_mocks(smtp_RSET=reply("503 error"))
 async def test_rset_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException) as exception_info:
@@ -237,7 +229,7 @@ async def test_noop_ok(smtp_client: SMTP) -> None:
         assert response.message == "OK"
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_syntax_error)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply("555 error"))
 async def test_noop_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException) as exception_info:
@@ -275,7 +267,11 @@ async def test_vrfy_smtputf8_not_supported(smtp_client: SMTP) -> None:
             await smtp_client.vrfy("tést@exåmple.com", options=["SMTPUTF8"])
 
 
-@pytest.mark.smtpd_mocks(smtp_EXPN=mock_response_expn)
+@pytest.mark.smtpd_mocks(
+    smtp_EXPN=reply(
+        "250-Joseph Blow <jblow@example.com>\r\n250 Alice Smith <asmith@example.com>"
+    )
+)
 async def test_expn_ok(smtp_client: SMTP) -> None:
     async with smtp_client:
         response = await smtp_client.expn("listserv-members")
@@ -292,7 +288,11 @@ async def test_expn_error(smtp_client: SMTP) -> None:
 
 
 @pytest.mark.smtpd_options(smtputf8=True)
-@pytest.mark.smtpd_mocks(smtp_EXPN=mock_response_expn)
+@pytest.mark.smtpd_mocks(
+    smtp_EXPN=reply(
+        "250-Joseph Blow <jblow@example.com>\r\n250 Alice Smith <asmith@example.com>"
+    )
+)
 async def test_expn_smtputf8_supported(smtp_client: SMTP) -> None:
     utf8_list = "tést-lïst"
     async with smtp_client:
@@ -316,7 +316,7 @@ async def test_help_ok(smtp_client: SMTP) -> None:
         assert "Supported commands" in help_message
 
 
-@pytest.mark.smtpd_mocks(smtp_HELP=mock_response_syntax_error)
+@pytest.mark.smtpd_mocks(smtp_HELP=reply("555 error"))
 async def test_help_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException) as exception_info:
@@ -324,7 +324,7 @@ async def test_help_error(smtp_client: SMTP) -> None:
         assert exception_info.value.code == SMTPStatus.syntax_error
 
 
-@pytest.mark.smtpd_mocks(smtp_QUIT=mock_response_syntax_error_and_cleanup)
+@pytest.mark.smtpd_mocks(smtp_QUIT=reply("555 error", then="close"))
 async def test_quit_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException) as exception_info:
@@ -350,7 +350,7 @@ async def test_mail_ok(smtp_client: SMTP) -> None:
         assert response.message == "OK"
 
 
-@pytest.mark.smtpd_mocks(smtp_MAIL=mock_response_bad_command_sequence)
+@pytest.mark.smtpd_mocks(smtp_MAIL=reply("503 error"))
 async def test_mail_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException) as exception_info:
@@ -390,7 +390,7 @@ async def test_rcpt_ok(smtp_client: SMTP) -> None:
         assert response.message == "OK"
 
 
-@pytest.mark.smtpd_mocks(smtp_RCPT=mock_response_done)
+@pytest.mark.smtpd_mocks(smtp_RCPT=reply("250 done"))
 async def test_rcpt_options_ok(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.mail("j@example.com")
@@ -412,7 +412,7 @@ async def test_rcpt_options_not_implemented(smtp_client: SMTP) -> None:
         assert err.value.code == SMTPStatus.syntax_error
 
 
-@pytest.mark.smtpd_mocks(smtp_RCPT=mock_response_syntax_error)
+@pytest.mark.smtpd_mocks(smtp_RCPT=reply("555 error"))
 async def test_rcpt_error(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.mail("j@example.com")
@@ -449,7 +449,7 @@ async def test_data_ok(smtp_client: SMTP) -> None:
         assert response.message == "OK"
 
 
-@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_bad_command_sequence)
+@pytest.mark.smtpd_mocks(smtp_DATA=reply("503 error"))
 async def test_data_error_on_start_input(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.mail("admin@example.com")
@@ -464,7 +464,7 @@ async def test_data_complete_error(
     smtpd_handler: RecordingHandler,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(smtpd_handler, "handle_DATA", mock_response_syntax_error)
+    monkeypatch.setattr(smtpd_handler, "handle_DATA", reply("555 error"))
 
     async with smtp_client:
         await smtp_client.mail("admin@example.com")
@@ -496,14 +496,14 @@ async def test_data_error_when_disconnected_during_ehlo(
             await smtp_client.data("HELLO WORLD")
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_gibberish)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply("wefpPSwrsfa2sdfsdf"))
 async def test_gibberish_raises_exception(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException):
             await smtp_client.noop()
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_gibberish)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply("wefpPSwrsfa2sdfsdf"))
 async def test_gibberish_closes_connection(smtp_client: SMTP) -> None:
     await smtp_client.connect()
 
@@ -518,7 +518,7 @@ async def test_gibberish_closes_connection(smtp_client: SMTP) -> None:
         await smtp_client.noop()
 
 
-@pytest.mark.smtpd_mocks(smtp_NOOP=mock_response_bad_data)
+@pytest.mark.smtpd_mocks(smtp_NOOP=reply(b"250 \xff\xff\xff\xff"))
 async def test_badly_encoded_text_response(smtp_client: SMTP) -> None:
     async with smtp_client:
         response = await smtp_client.noop()
@@ -746,7 +746,7 @@ async def test_send_message_compat32_does_not_smuggle_envelope_commands(
         assert all("hijacker" not in str(arg) for arg in args)
 
 
-@pytest.mark.smtpd_mocks(smtp_HELO=mock_response_unrecognized_command)
+@pytest.mark.smtpd_mocks(smtp_HELO=reply("500 error"))
 async def test_helo_error_does_not_set_last_helo_response(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPHeloError):

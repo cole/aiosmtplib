@@ -20,14 +20,7 @@ from aiosmtplib import (
     SMTPStatus,
 )
 
-from .smtpd import (
-    mock_response_ehlo_blank_greeting,
-    mock_response_ehlo_minimal,
-    mock_response_tls_not_available,
-    mock_response_tls_ready_disconnect,
-    mock_response_unavailable_no_close,
-    mock_response_unrecognized_command,
-)
+from .smtpd import ehlo_reply, reply
 
 
 @pytest.mark.smtpd_options(tls=True)
@@ -98,7 +91,7 @@ async def test_starttls_option_upgrades_connection(
 
 @pytest.mark.smtp_client_options(start_tls=None)
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_minimal)
+@pytest.mark.smtpd_mocks(smtp_EHLO=ehlo_reply("250 HELP"))
 async def test_starttls_auto_connect_not_supported(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.ehlo()
@@ -120,7 +113,7 @@ async def test_starttls_with_explicit_server_hostname(
 
 
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_minimal)
+@pytest.mark.smtpd_mocks(smtp_EHLO=ehlo_reply("250 HELP"))
 async def test_starttls_not_supported(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.ehlo()
@@ -130,7 +123,7 @@ async def test_starttls_not_supported(smtp_client: SMTP) -> None:
 
 
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_tls_not_available)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply("454 please login"))
 async def test_starttls_advertised_but_not_supported(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.ehlo()
@@ -140,7 +133,7 @@ async def test_starttls_advertised_but_not_supported(smtp_client: SMTP) -> None:
 
 
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_unavailable_no_close)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply("421 retry in 5 minutes"))
 async def test_starttls_unavailable_closes_connection(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPResponseException) as excinfo:
@@ -152,8 +145,8 @@ async def test_starttls_unavailable_closes_connection(smtp_client: SMTP) -> None
 
 @pytest.mark.smtpd_options(tls=False)
 @pytest.mark.smtpd_mocks(
-    smtp_EHLO=mock_response_ehlo_blank_greeting,
-    smtp_STARTTLS=mock_response_tls_not_available,
+    smtp_EHLO=reply("250-\r\n250-STARTTLS\r\n250 HELP"),
+    smtp_STARTTLS=reply("454 please login"),
 )
 async def test_auto_starttls_attempted_with_blank_ehlo_greeting(
     smtp_client: SMTP,
@@ -169,7 +162,7 @@ async def test_auto_starttls_attempted_with_blank_ehlo_greeting(
 
 
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_tls_ready_disconnect)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply("220 go for it", then="close"))
 async def test_starttls_disconnect_before_upgrade(smtp_client: SMTP) -> None:
     async with smtp_client:
         with pytest.raises(SMTPServerDisconnected):
@@ -177,7 +170,7 @@ async def test_starttls_disconnect_before_upgrade(smtp_client: SMTP) -> None:
 
 
 @pytest.mark.smtpd_options(tls=False)
-@pytest.mark.smtpd_mocks(smtp_STARTTLS=mock_response_unrecognized_command)
+@pytest.mark.smtpd_mocks(smtp_STARTTLS=reply("500 error"))
 async def test_starttls_invalid_responses(smtp_client: SMTP) -> None:
     async with smtp_client:
         await smtp_client.ehlo()

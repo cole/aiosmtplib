@@ -12,7 +12,7 @@ import pytest
 from aiosmtplib import SMTP
 from aiosmtplib.response import SMTPResponse
 
-from .smtpd import mock_response_expn
+from .smtpd import reply
 
 
 RECIPIENTS = [
@@ -106,7 +106,11 @@ async def test_multiple_actions_in_context_manager_with_gather(
         assert 200 <= response.code < 300
 
 
-@pytest.mark.smtpd_mocks(smtp_EXPN=mock_response_expn)
+@pytest.mark.smtpd_mocks(
+    smtp_EXPN=reply(
+        "250-Joseph Blow <jblow@example.com>\r\n250 Alice Smith <asmith@example.com>"
+    )
+)
 async def test_many_commands_with_gather(smtp_client: SMTP) -> None:
     """
     Tests that appropriate locks are in place to prevent commands confusing each other.

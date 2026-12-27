@@ -6,7 +6,6 @@ import sys
 import pytest
 
 from .smtpd import TestSMTPD as SMTPD
-from .smtpd import mock_response_mailbox_unavailable
 
 
 async def test_command_line_send(hostname: str, smtpd_server_port: int) -> None:
@@ -82,7 +81,7 @@ async def test_command_line_send_prints_refused_recipients(
 
     async def refuse_bad_recipient(smtpd: SMTPD, arg: str) -> None:
         if "bad@" in arg:
-            await mock_response_mailbox_unavailable(smtpd)
+            await smtpd.push("450 error")
         else:
             await accept_recipient(smtpd, arg)
 
