@@ -218,7 +218,11 @@ class SMTP:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        if isinstance(exc, (ConnectionError, TimeoutError, asyncio.CancelledError)):
+        if (
+            not self.is_connected
+            or isinstance(exc, (ConnectionError, TimeoutError))
+            or (exc is not None and not isinstance(exc, Exception))
+        ):
             self.close()
             return
 
