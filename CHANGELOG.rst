@@ -65,6 +65,40 @@ Changelog
   ambiguous, and always raise ``ValueError``
 - Bugfix: ``python -m aiosmtplib`` now supports non-ASCII messages, and prints any
   refused recipients
+- Bugfix: ``quit`` now resolves cleanly when the server closes the connection with
+  EOF (e.g. a TCP FIN or TLS ``close_notify``) without sending a 221 reply, matching
+  abrupt disconnects
+- Bugfix: ``send_message`` and ``send`` no longer require ``SMTPUTF8`` when an
+  explicit ``sender`` or ``recipients`` argument has a non-ASCII display name with
+  an ASCII address
+- Bugfix: ``parse_address`` and ``quote_address`` now reject C0/DEL control
+  characters and backslash-escaped bare CR characters in addresses
+- Bugfix: ``send_message`` and ``send`` no longer raise ``LookupError`` for a
+  multi-part ``email.header.Header`` containing an ``unknown-8bit`` part
+- Bugfix: disconnecting mid-upload during ``DATA`` without a server reply no longer
+  chains a duplicate ``SMTPServerDisconnected`` exception
+- Bugfix: cancelling a ``DATA`` upload in the same event loop turn as a connection
+  error no longer logs an unretrieved future exception
+- Bugfix: exiting an ``async with`` block on ``KeyboardInterrupt`` or
+  ``SystemExit``, or when already disconnected, now closes immediately without
+  attempting ``QUIT``
+- Bugfix: passing an empty ``socket_path`` together with ``port``, or with
+  ``use_tls=True`` and ``hostname=None``, now raises ``ValueError`` consistently
+  with non-empty paths
+- Performance: parse multiline SMTP responses incrementally as lines arrive rather
+  than re-scanning the buffer from the start on every chunk
+- Performance: avoid regex passes and redundant full-message copies when computing
+  ``SIZE``, normalizing line endings, dot-stuffing, and chunking ``DATA``
+- Performance: ``starttls`` now checks server ``STARTTLS`` support before building
+  an ``SSLContext``
+- Bugfix: ``parse_esmtp_extensions`` now deduplicates authentication methods when a
+  server advertises both ``AUTH`` and ``AUTH=`` lines
+- Bugfix: ``send`` and ``send_sync`` now accept an empty ``sender`` (``""``, the
+  null reverse-path ``<>``) for raw messages, matching ``SMTP.sendmail``
+- Bugfix: ``auth_login`` now omits the initial response when the username is empty,
+  instead of sending a trailing space on the ``AUTH LOGIN`` command
+- Bugfix: ``connect`` now cleans up client state and releases the connect lock if
+  the connection drops before the greeting completes
 
 
 5.1.5
