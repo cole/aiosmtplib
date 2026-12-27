@@ -989,6 +989,36 @@ async def test_protocol_data_command_cancelled_after_connection_lost(
     assert not driver.transport.closed
 
 
+async def test_protocol_drain_waiter_exception_marked_retrieved(
+    driver: ProtocolDriver,
+) -> None:
+    loop = asyncio.get_running_loop()
+    unhandled: list[object] = []
+    previous_handler = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _loop, context: unhandled.append(context))
+    try:
+        driver.transport.pause_writes = True
+
+        task = asyncio.create_task(
+            driver.protocol.execute_data_command(b"hello", timeout=1.0)
+        )
+        await driver.wait_for_writes(1)
+        driver.feed(b"354 go\r\n")
+        await driver.wait_for_writes(2)
+        driver.protocol.connection_lost(ConnectionResetError("boom"))
+        task.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        del task
+        gc.collect()
+    finally:
+        loop.set_exception_handler(previous_handler)
+
+    assert unhandled == []
+
+
 async def test_protocol_start_tls_transport_closing_after_reply(
     driver: ProtocolDriver, client_tls_context: ssl.SSLContext
 ) -> None:

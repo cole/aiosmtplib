@@ -96,6 +96,7 @@ class FlowControlMixin(asyncio.Protocol):
                     waiter.set_result(None)
                 else:
                     waiter.set_exception(exc)
+                    waiter.exception()
 
     async def _drain_helper(self, timeout: float | None = None) -> None:
         """
