@@ -45,7 +45,7 @@ from .errors import (
     SMTPConnectResponseError,
 )
 from .esmtp import encode_esmtp_options, parse_esmtp_extensions
-from .protocol import SMTPProtocol, normalize_message_line_endings
+from .protocol import SMTPProtocol, normalized_message_length
 from .response import SMTPResponse
 from .typing import UNSET, SMTPStatus, SMTPTokenGenerator, SocketPathType
 
@@ -1580,7 +1580,7 @@ class SMTP:
             ):
                 # RFC 1870: the size is the number of octets, including CRLF
                 # pairs, as the message will be transmitted in the DATA command.
-                message_len = len(normalize_message_line_endings(message))
+                message_len = normalized_message_length(message)
                 size_option = f"size={message_len}"
                 mail_options.insert(0, size_option)
 

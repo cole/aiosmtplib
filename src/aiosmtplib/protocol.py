@@ -31,11 +31,23 @@ MAX_LINE_LENGTH = 8192
 MAX_RESPONSE_LENGTH = MAX_LINE_LENGTH * 4
 # Message bodies are written in chunks of this size, draining between them.
 DATA_CHUNK_SIZE = 64 * 1024
-LINE_ENDINGS_REGEX = re.compile(rb"(?:\r\n|\n|\r(?!\n))")
 RESPONSE_CODE_REGEX = re.compile(rb"[0-9]{3}(?=[ \t\r\n-])")
-PERIOD_REGEX = re.compile(rb"(?m)^\.")
 # Reject all C0 controls + DEL; CR/LF/NUL in particular enable injection.
 COMMAND_INJECTION_REGEX = re.compile(rb"[\x00-\x1f\x7f]")
+
+
+def normalized_message_length(message: bytes) -> int:
+    """
+    Return the byte length of ``message`` after line-ending normalization,
+    without allocating a normalized copy.
+    """
+    cr_count = message.count(b"\r")
+    lf_count = message.count(b"\n")
+    crlf_count = message.count(b"\r\n") if cr_count and lf_count else 0
+    extra = (cr_count - crlf_count) + (lf_count - crlf_count)
+    if not message or message[-1:] not in (b"\r", b"\n"):
+        extra += 2
+    return len(message) + extra
 
 
 def normalize_message_line_endings(message: bytes) -> bytes:
@@ -43,7 +55,16 @@ def normalize_message_line_endings(message: bytes) -> bytes:
     Convert lone \\r and \\n characters to \\r\\n, and ensure the message
     ends with \\r\\n, matching how it will be transmitted in a DATA command.
     """
-    message = LINE_ENDINGS_REGEX.sub(b"\r\n", message)
+    if b"\r" not in message:
+        message = message.replace(b"\n", b"\r\n")
+    else:
+        crlf_count = message.count(b"\r\n")
+        if message.count(b"\r") != crlf_count or message.count(b"\n") != crlf_count:
+            message = (
+                message.replace(b"\r\n", b"\n")
+                .replace(b"\r", b"\n")
+                .replace(b"\n", b"\r\n")
+            )
     if not message.endswith(b"\r\n"):
         message += b"\r\n"
 
@@ -436,8 +457,9 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             raise SMTPServerDisconnected("Server not connected")
 
         message = normalize_message_line_endings(message)
-        message = PERIOD_REGEX.sub(b"..", message)
-        message += b".\r\n"
+        message = message.replace(b"\r\n.", b"\r\n..")
+        if message.startswith(b"."):
+            message = b"." + message
 
         async with self._command_lock:
             # Mark a reply as expected before each send (see execute_command).
@@ -451,10 +473,16 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             # Chunk the message and apply write backpressure, so the reply
             # timeout only starts once the whole message has been handed off,
             # and the timeout bounds inactivity rather than total upload time.
-            view = memoryview(message)
+            message_len = len(message)
             try:
-                for start in range(0, len(view), DATA_CHUNK_SIZE):
-                    chunk = bytes(view[start : start + DATA_CHUNK_SIZE])
+                for start in range(0, message_len, DATA_CHUNK_SIZE):
+                    chunk = message[start : start + DATA_CHUNK_SIZE]
+                    if start + DATA_CHUNK_SIZE >= message_len:
+                        if len(chunk) + 3 <= DATA_CHUNK_SIZE:
+                            chunk += b".\r\n"
+                        else:
+                            await self._write_and_drain(chunk, timeout)
+                            chunk = b".\r\n"
                     await self._write_and_drain(chunk, timeout)
             except SMTPServerDisconnected as exc:
                 # The server may have refused the message and disconnected

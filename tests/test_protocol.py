@@ -9,6 +9,8 @@ import socket
 import ssl
 
 import pytest
+from hypothesis import example, given
+from hypothesis.strategies import binary
 
 from aiosmtplib import (
     SMTPDataError,
@@ -21,6 +23,8 @@ from aiosmtplib.protocol import (
     DATA_CHUNK_SIZE,
     FlowControlMixin,
     SMTPProtocol,
+    normalize_message_line_endings,
+    normalized_message_length,
 )
 
 from .conftest import ConnectProtocol
@@ -1131,3 +1135,38 @@ async def test_protocol_incremental_continuation_overrun(
     assert driver.protocol._buffer == bytearray()
     assert driver.protocol._response_lines == []
     assert driver.protocol._response_bytes == 0
+
+
+@given(binary())
+@example(b"")
+@example(b"\r")
+@example(b"\n")
+@example(b"\r\n")
+@example(b"\r\r\n")
+@example(b"\n\r")
+@example(b"a\r\nb\r\n")
+@example(b"a\nb\nc")
+@example(b"a\rb\r\nc")
+def test_normalized_message_length_matches_normalize(message: bytes) -> None:
+    normalized = normalize_message_line_endings(message)
+    assert normalized_message_length(message) == len(normalized)
+    assert normalized.endswith(b"\r\n")
+    assert b"\r" not in normalized.replace(b"\r\n", b"")
+    assert b"\n" not in normalized.replace(b"\r\n", b"")
+
+
+async def test_protocol_data_command_terminator_splits_full_chunk(
+    driver: ProtocolDriver,
+) -> None:
+    message = b"x" * (DATA_CHUNK_SIZE - 2) + b"\r\n"
+    task = asyncio.create_task(
+        driver.protocol.execute_data_command(message, timeout=1.0)
+    )
+    await driver.wait_for_writes(1)
+    driver.feed(b"354 go\r\n")
+    await driver.wait_for_writes(3)
+    driver.feed(b"250 ok\r\n")
+    await task
+
+    assert driver.transport.writes[1:] == [message, b".\r\n"]
+    assert all(len(chunk) <= DATA_CHUNK_SIZE for chunk in driver.transport.writes[1:])
