@@ -24,6 +24,7 @@ from aiosmtplib.response import SMTPResponse
 from aiosmtplib.typing import SMTPStatus
 
 from .auth import DummySMTPAuth
+from .smtpd import mock_response_auth_failed_disconnect
 
 
 SUCCESS_RESPONSE = SMTPResponse(SMTPStatus.auth_successful, "OK")
@@ -88,36 +89,6 @@ async def test_login_all_methods_fail_raises_error(mock_auth: DummySMTPAuth) -> 
         "cram-md5 also failed: 535 Account locked",
         "plain also failed: 501 Syntax",
     ]
-
-
-async def test_login_disconnect_after_failure_raises_auth_error(
-    mock_auth: DummySMTPAuth,
-) -> None:
-    """
-    Some servers (Gmail, Mailgun) close the connection right after replying
-    with a 535. The next auth method then fails with SMTPServerDisconnected;
-    login() must surface the already received authentication error instead.
-    """
-    mock_auth.server_auth_methods = ["plain", "login"]
-
-    call_count = 0
-
-    async def execute_command(*args: object, **kwargs: object) -> SMTPResponse:
-        nonlocal call_count
-        call_count += 1
-        if call_count == 1:
-            return SMTPResponse(
-                SMTPStatus.auth_failed, "Username and Password not accepted"
-            )
-        raise SMTPServerDisconnected("Unexpected EOF received")
-
-    mock_auth.execute_command = execute_command  # type: ignore[method-assign]
-
-    with pytest.raises(SMTPAuthenticationError) as excinfo:
-        await mock_auth.login("username", "bogus")
-
-    assert excinfo.value.code == SMTPStatus.auth_failed
-    assert isinstance(excinfo.value.__cause__, SMTPServerDisconnected)
 
 
 @pytest.mark.parametrize("username,password", CREDENTIALS, ids=CREDENTIAL_IDS)
@@ -310,23 +281,6 @@ async def test_auth_xoauth2_challenge_error(mock_auth: DummySMTPAuth) -> None:
     assert mock_auth.received_commands == [b"AUTH XOAUTH2 " + encoded, b""]
 
 
-async def test_maybe_login_with_oauth_token_generator(mock_auth: DummySMTPAuth) -> None:
-    """Test that _maybe_login_on_connect uses oauth_token_generator when provided."""
-    mock_auth.server_auth_methods = ["xoauth2", "plain", "login"]
-    mock_auth._login_username = "user@example.com"
-
-    async def get_token() -> str:
-        return "test_oauth_token"
-
-    mock_auth._oauth_token_generator = get_token
-    mock_auth.responses.append(SUCCESS_RESPONSE)
-
-    await mock_auth._maybe_login_on_connect()
-
-    encoded = auth_xoauth2_encode("user@example.com", "test_oauth_token")
-    assert mock_auth.received_commands == [b"AUTH XOAUTH2 " + encoded]
-
-
 async def test_auth_crammd5_passes_timeout(mock_auth: DummySMTPAuth) -> None:
     """
     Test that auth_crammd5 passes timeout to the verification command.
@@ -453,3 +407,87 @@ async def test_login_bad_sequence_after_failure_raises(
 
     assert excinfo.value.code == SMTPStatus.bad_command_sequence
     assert excinfo.value.__notes__ == ["plain also failed: 535 Nope"]
+
+
+@pytest.mark.parametrize("method", ("crammd5", "plain", "login", "xoauth2"))
+async def test_auth_method_with_server(
+    smtp_client: SMTP, auth_username: str, auth_password: str, method: str
+) -> None:
+    await smtp_client.connect(start_tls=True)
+    await smtp_client.ehlo()
+
+    auth_method = getattr(smtp_client, f"auth_{method}")
+    response = await auth_method(auth_username, auth_password)
+
+    assert response.code == SMTPStatus.auth_successful
+    await smtp_client.quit()
+
+
+@pytest.mark.parametrize("method", ("crammd5", "plain", "login", "xoauth2"))
+async def test_auth_method_failure_with_server(
+    smtp_client: SMTP, auth_username: str, method: str
+) -> None:
+    await smtp_client.connect(start_tls=True)
+    await smtp_client.ehlo()
+
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
+        await getattr(smtp_client, f"auth_{method}")(auth_username, "bogus")
+
+    assert excinfo.value.code == SMTPStatus.auth_failed
+
+    # The exchange is finished, so the next command gets its own response
+    response = await smtp_client.noop()
+    assert response.code == SMTPStatus.completed
+    await smtp_client.quit()
+
+
+async def test_login_tries_all_methods_with_server(
+    smtp_client: SMTP,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+    auth_username: str,
+) -> None:
+    await smtp_client.connect(start_tls=True)
+
+    with pytest.raises(SMTPAuthenticationError):
+        await smtp_client.login(auth_username, "bogus")
+
+    methods = [args[0][0] for command, args in received_commands if command == "AUTH"]
+    assert methods == ["CRAM-MD5", "PLAIN", "LOGIN"]
+    await smtp_client.quit()
+
+
+@pytest.mark.smtpd_mocks(smtp_AUTH=mock_response_auth_failed_disconnect)
+async def test_login_disconnect_after_failure_raises_auth_error(
+    smtp_client: SMTP,
+) -> None:
+    """
+    Some servers (Gmail, Mailgun) close the connection right after replying
+    with a 535. The next auth method then fails with SMTPServerDisconnected;
+    login() must surface the already received authentication error instead.
+    """
+    await smtp_client.connect(start_tls=True)
+
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
+        await smtp_client.login("username", "bogus")
+
+    assert excinfo.value.code == SMTPStatus.auth_failed
+    assert isinstance(excinfo.value.__cause__, SMTPServerDisconnected)
+    assert not smtp_client.is_connected
+
+
+async def test_connect_with_oauth_token_generator(
+    smtp_client: SMTP,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+    auth_username: str,
+    auth_password: str,
+) -> None:
+    async def get_token() -> str:
+        return auth_password
+
+    await smtp_client.connect(
+        start_tls=True, username=auth_username, oauth_token_generator=get_token
+    )
+
+    encoded = auth_xoauth2_encode(auth_username, auth_password).decode("ascii")
+    assert ("AUTH", (["XOAUTH2", encoded],)) in received_commands
+    await smtp_client.quit()

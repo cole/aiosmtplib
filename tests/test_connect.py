@@ -23,6 +23,7 @@ from .smtpd import (
     mock_response_delayed_close,
     mock_response_unavailable,
     mock_response_disconnect,
+    mock_response_ehlo_auth_plain,
     mock_response_eof,
     mock_response_quit_error,
     mock_response_start_data_disconnect,
@@ -170,11 +171,6 @@ async def test_disconnected_server_raises_on_data_write(smtp_client: SMTP) -> No
 async def test_disconnected_server_raises_on_starttls(smtp_client: SMTP) -> None:
     await smtp_client.connect()
     await smtp_client.ehlo()
-
-    async def mock_ehlo_or_helo_if_needed(*args: Any) -> None:
-        pass
-
-    smtp_client._ehlo_or_helo_if_needed = mock_ehlo_or_helo_if_needed
 
     with pytest.raises(SMTPServerDisconnected):
         await smtp_client.starttls(timeout=1.0)
@@ -431,11 +427,6 @@ async def test_disconnected_server_data(smtp_client: SMTP) -> None:
     with pytest.raises(SMTPServerDisconnected):
         await smtp_client.execute_command(b"NOOP")
 
-    async def mock_ehlo_or_helo_if_needed(*args: Any) -> None:
-        pass
-
-    smtp_client._ehlo_or_helo_if_needed = mock_ehlo_or_helo_if_needed
-
     with pytest.raises(SMTPServerDisconnected):
         await smtp_client.data("123")
 
@@ -472,6 +463,7 @@ def test_oauth_token_generator_without_username() -> None:
     assert client._oauth_token_generator is not None
 
 
+@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_ehlo_auth_plain)
 async def test_connect_with_oauth_token_generator_no_xoauth2_support(
     smtp_client: SMTP,
     smtpd_server: asyncio.AbstractServer,
@@ -481,7 +473,6 @@ async def test_connect_with_oauth_token_generator_no_xoauth2_support(
     async def get_token() -> str:
         return "test_token"
 
-    # Server doesn't advertise XOAUTH2
     with pytest.raises(SMTPException, match="does not support XOAUTH2"):
         await smtp_client.connect(
             start_tls=True,

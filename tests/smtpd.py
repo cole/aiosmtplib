@@ -3,6 +3,8 @@ Implements handlers required on top of aiosmtpd for testing.
 """
 
 import asyncio
+import base64
+import hmac
 from email.errors import HeaderParseError
 from email.message import EmailMessage, Message
 from typing import Any
@@ -10,7 +12,7 @@ from typing import Any
 from aiosmtpd.handlers import Message as MessageHandler
 from aiosmtpd.smtp import MISSING
 from aiosmtpd.smtp import SMTP as SMTPD
-from aiosmtpd.smtp import Envelope, Session, _Missing
+from aiosmtpd.smtp import AuthResult, Envelope, LoginPassword, Session, _Missing
 
 from aiosmtplib import SMTPStatus
 
@@ -20,9 +22,11 @@ class RecordingHandler(MessageHandler):
         self,
         messages_list: list[EmailMessage | Message],
         commands_list: list[tuple[str, tuple[Any, ...]]],
+        password: str,
     ) -> None:
         self.messages = messages_list
         self.commands = commands_list
+        self.password = password.encode("utf-8")
         super().__init__(message_class=EmailMessage)
 
     def record_command(self, command: str, *args: Any) -> None:
@@ -39,12 +43,35 @@ class RecordingHandler(MessageHandler):
         hostname: str,
         responses: list[str],
     ) -> list[str]:
-        """Advertise auth login support."""
         session.host_name = hostname  # type: ignore
-        if server._tls_protocol:
-            return ["250-AUTH LOGIN"] + responses
-        else:
-            return responses
+        return responses
+
+    async def auth_CRAM__MD5(self, server: SMTPD, args: list[str]) -> AuthResult:
+        challenge = b"<1896.697170952@example.com>"
+        answer = await server.challenge_auth(challenge)
+        if isinstance(answer, _Missing):
+            return AuthResult(success=False)
+
+        username, _, digest = answer.rpartition(b" ")
+        expected_digest = hmac.new(self.password, challenge, "md5").hexdigest()
+        if digest.decode("ascii") != expected_digest:
+            return AuthResult(success=False, handled=False)
+
+        return server._authenticate("CRAM-MD5", LoginPassword(username, self.password))
+
+    async def auth_XOAUTH2(self, server: SMTPD, args: list[str]) -> AuthResult:
+        user, token, *_ = base64.b64decode(args[1]).split(b"\x01")
+        result = server._authenticate(
+            "XOAUTH2",
+            LoginPassword(
+                user.removeprefix(b"user="), token.removeprefix(b"auth=Bearer ")
+            ),
+        )
+        if not result.success:
+            # The error is sent as a challenge, which the client must answer
+            await server.challenge_auth('{"status":"400"}')
+
+        return result
 
 
 class TestSMTPD(SMTPD):
@@ -152,6 +179,15 @@ async def mock_response_ehlo_blank_greeting(
     await smtpd.push("250-\r\n250-STARTTLS\r\n250 HELP")
 
 
+async def mock_response_ehlo_auth_plain(
+    smtpd: SMTPD, *args: Any, **kwargs: Any
+) -> None:
+    if args and args[0]:
+        smtpd.session.host_name = args[0]
+
+    await smtpd.push("250-localhost\r\n250-STARTTLS\r\n250 AUTH PLAIN")
+
+
 async def mock_response_ehlo_full(smtpd: SMTPD, *args: Any, **kwargs: Any) -> None:
     if args and args[0]:
         smtpd.session.host_name = args[0]
@@ -174,6 +210,13 @@ async def mock_response_ehlo_full(smtpd: SMTPD, *args: Any, **kwargs: Any) -> No
 250-ETRN
 250 XGEN"""
     )
+
+
+async def mock_response_auth_failed_disconnect(
+    smtpd: SMTPD, *args: Any, **kwargs: Any
+) -> None:
+    await smtpd.push("535 Username and Password not accepted")
+    smtpd.transport.close()
 
 
 async def mock_response_unavailable(smtpd: SMTPD, *args: Any, **kwargs: Any) -> None:

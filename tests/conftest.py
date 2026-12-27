@@ -352,8 +352,9 @@ def received_commands() -> list[tuple[str, tuple[Any, ...]]]:
 def smtpd_handler(
     received_messages: list[email.message.EmailMessage],
     received_commands: list[tuple[str, tuple[Any, ...]]],
+    auth_password: str,
 ) -> RecordingHandler:
-    return RecordingHandler(received_messages, received_commands)
+    return RecordingHandler(received_messages, received_commands, auth_password)
 
 
 @pytest.fixture(scope="session")
