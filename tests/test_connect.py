@@ -556,3 +556,58 @@ async def test_stale_connection_lost_does_not_sabotage_reconnect(
 
     assert smtp_client.is_connected
     assert smtp_client._connect_lock.locked()
+
+
+async def test_waiting_connect_does_not_change_settings_in_use(
+    smtp_client: SMTP, hostname: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connecting = asyncio.Event()
+    proceed = asyncio.Event()
+
+    async def slow_local_hostname() -> str:
+        connecting.set()
+        await proceed.wait()
+        return "localhost"
+
+    monkeypatch.setattr(smtp_client, "_get_default_local_hostname", slow_local_hostname)
+
+    first = asyncio.create_task(smtp_client.connect())
+    await connecting.wait()
+    second = asyncio.create_task(
+        smtp_client.connect(
+            hostname="other.example.com", username="other", password="secret"
+        )
+    )
+    await asyncio.sleep(0)
+
+    # The first connection must not use the second's host or credentials
+    assert smtp_client.hostname == hostname
+    assert smtp_client._login_username is None
+
+    proceed.set()
+    await first
+    assert smtp_client.is_connected
+
+    second.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await second
+
+    await smtp_client.quit()
+
+
+async def test_connect_while_connected_does_not_change_settings(
+    smtp_client: SMTP, hostname: str
+) -> None:
+    async with smtp_client:
+        with pytest.raises(SMTPException, match="already connected"):
+            await smtp_client.connect(hostname="other.example.com")
+
+        assert smtp_client.hostname == hostname
+
+
+async def test_connect_invalid_config_releases_lock(smtp_client: SMTP) -> None:
+    with pytest.raises(ValueError):
+        await smtp_client.connect(use_tls=True, start_tls=True)
+
+    await asyncio.wait_for(smtp_client.connect(), timeout=5.0)
+    await smtp_client.quit()

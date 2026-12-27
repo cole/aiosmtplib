@@ -469,25 +469,6 @@ class SMTP:
         :raises ValueError: mutually exclusive options provided
         """
         connect_lock = self._claim_loop()
-        self._update_settings_from_kwargs(
-            hostname=hostname,
-            port=port,
-            local_hostname=local_hostname,
-            source_address=source_address,
-            use_tls=use_tls,
-            start_tls=start_tls,
-            validate_certs=validate_certs,
-            client_cert=client_cert,
-            client_key=client_key,
-            tls_context=tls_context,
-            cert_bundle=cert_bundle,
-            socket_path=socket_path,
-            sock=sock,
-            username=username,
-            password=password,
-            oauth_token_generator=oauth_token_generator,
-        )
-
         if self.is_connected:
             raise SMTPException("SMTP instance is already connected")
 
@@ -500,6 +481,26 @@ class SMTP:
             raise SMTPException("SMTP instance is in use on another event loop")
 
         try:
+            # Only safe once we hold the lock, as another connection may be using them
+            self._update_settings_from_kwargs(
+                hostname=hostname,
+                port=port,
+                local_hostname=local_hostname,
+                source_address=source_address,
+                use_tls=use_tls,
+                start_tls=start_tls,
+                validate_certs=validate_certs,
+                client_cert=client_cert,
+                client_key=client_key,
+                tls_context=tls_context,
+                cert_bundle=cert_bundle,
+                socket_path=socket_path,
+                sock=sock,
+                username=username,
+                password=password,
+                oauth_token_generator=oauth_token_generator,
+            )
+
             if self.local_hostname is None:
                 self.local_hostname = await self._get_default_local_hostname()
 

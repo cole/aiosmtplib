@@ -50,6 +50,9 @@ Changelog
   transfer encoding when ``BODY=7BIT`` is given
 - Bugfix: options passed to ``connect`` or ``starttls`` are no longer saved if they
   raise ``ValueError``. Previously, later calls could fail or use the rejected options
+- Bugfix: options passed to ``connect`` are no longer applied while the client is
+  in use. Previously, overlapping ``connect`` calls on one client with different
+  options could send one server the credentials intended for the other
 
 
 5.1.5

@@ -209,16 +209,20 @@ async def test_send_sync_while_connected_on_another_loop_raises(
 async def test_connect_raises_if_another_loop_claims_client_first(
     smtp_client: SMTP, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def claim() -> None:
-        smtp_client._claim_loop()
+    claim_loop = smtp_client._claim_loop
 
-    def validate_config(*args: Any) -> None:
+    async def claim() -> None:
+        claim_loop()
+
+    def claim_loop_then_lose_it() -> asyncio.Lock:
+        connect_lock = claim_loop()
         thread = threading.Thread(target=asyncio.run, args=(claim(),))
         thread.start()
         thread.join(timeout=JOIN_TIMEOUT)
+        return connect_lock
 
     with monkeypatch.context() as patch:
-        patch.setattr(smtp_client, "_validate_config", validate_config)
+        patch.setattr(smtp_client, "_claim_loop", claim_loop_then_lose_it)
         with pytest.raises(SMTPException, match="another event loop"):
             await smtp_client.connect()
 
