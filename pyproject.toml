@@ -165,5 +165,6 @@ exclude = [
     "tests/test_*.py",
     "tests/auth.py",
     "tests/conftest.py",
+    "tests/driver.py",
     "tests/smtpd.py",
 ]

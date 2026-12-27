@@ -25,6 +25,7 @@ from aiosmtplib import SMTP
 from aiosmtplib.protocol import SMTPProtocol
 
 from .auth import DummySMTPAuth
+from .driver import ProtocolDriver
 from .smtpd import RecordingHandler, TestSMTPD
 
 
@@ -531,6 +532,11 @@ async def connect_protocol(
 
     for server in servers:
         await _close_server(server)
+
+
+@pytest_asyncio.fixture(scope="function")
+async def driver() -> ProtocolDriver:
+    return ProtocolDriver()
 
 
 # Running server ports #
