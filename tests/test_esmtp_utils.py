@@ -73,6 +73,16 @@ AUTH CRAM-MD5
     assert "cram-md5" in auth_types
 
 
+def test_duplicate_auth_type_parsing() -> None:
+    response = """mail.example.com Hello [127.0.0.1]
+AUTH PLAIN LOGIN
+AUTH=PLAIN LOGIN
+    """
+    _, auth_types = parse_esmtp_extensions(response)
+
+    assert auth_types == ["plain", "login"]
+
+
 def test_old_school_multiple_auth_type_parsing() -> None:
     response = """mail.example.com Hello [127.0.0.1]
 AUTH=PLAIN LOGIN

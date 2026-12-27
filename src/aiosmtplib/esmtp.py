@@ -94,4 +94,4 @@ def parse_esmtp_extensions(message: str) -> tuple[dict[str, str], list[str]]:
         if keyword == "auth":
             auth_types.extend(method.lower() for method in params.split())
 
-    return esmtp_extensions, auth_types
+    return esmtp_extensions, list(dict.fromkeys(auth_types))
