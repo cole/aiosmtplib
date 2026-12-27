@@ -75,6 +75,27 @@ async def test_send_without_sender(
         )
 
 
+async def test_send_with_empty_sender(
+    hostname: str,
+    smtpd_server_port: int,
+    recipient_str: str,
+    message_str: str,
+    received_messages: list[email.message.EmailMessage],
+) -> None:
+    errors, _ = await send(
+        message_str,
+        hostname=hostname,
+        port=smtpd_server_port,
+        sender="",
+        recipients=[recipient_str],
+        start_tls=False,
+    )
+
+    assert not errors
+    assert len(received_messages) == 1
+    assert received_messages[0]["X-MailFrom"] == "<>"
+
+
 async def test_send_without_recipients(
     hostname: str,
     smtpd_server_port: int,

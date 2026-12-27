@@ -101,7 +101,7 @@ async def send(
     if isinstance(message, (str, bytes)):
         if not recipients:
             raise ValueError("Recipients must be provided with raw messages.")
-        if not sender:
+        if sender is None:
             raise ValueError("Sender must be provided with raw messages.")
 
     sender = cast(str, sender)
