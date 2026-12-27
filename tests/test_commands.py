@@ -484,7 +484,7 @@ async def test_data_error_when_disconnected() -> None:
 async def test_data_error_when_disconnected_during_ehlo(
     smtp_client: SMTP, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def ehlo_then_disconnect() -> None:
+    async def ehlo_then_disconnect(*args: Any) -> None:
         smtp_client.close()
 
     async with smtp_client:

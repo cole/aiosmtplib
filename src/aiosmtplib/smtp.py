@@ -507,8 +507,8 @@ class SMTP:
             response = await self._create_connection(
                 timeout=self.timeout if timeout is UNSET else timeout
             )
-            await self._maybe_start_tls_on_connect()
-            await self._maybe_login_on_connect()
+            await self._maybe_start_tls_on_connect(timeout)
+            await self._maybe_login_on_connect(timeout)
         except (Exception, asyncio.CancelledError):
             self.close()  # Reset to disconnected and release the lock
             raise
@@ -596,22 +596,26 @@ class SMTP:
 
         return response
 
-    async def _maybe_start_tls_on_connect(self) -> None:
+    async def _maybe_start_tls_on_connect(
+        self, timeout: float | UNSET | None = UNSET
+    ) -> None:
         """
         Depending on config, upgrade the connection via STARTTLS.
         """
         if self._start_tls_on_connect is True:
-            await self.starttls()
+            await self.starttls(timeout=timeout)
         # If _start_tls_on_connect hasn't been set either way,
         # try to STARTTLS if supported, with graceful failure handling
         elif self._start_tls_on_connect is None:
             already_using_tls = self.get_transport_info("sslcontext") is not None
             if not (self.use_tls or already_using_tls):
-                await self._ehlo_or_helo_if_needed()
+                await self._ehlo_or_helo_if_needed(timeout)
                 if self.supports_extension("starttls"):
-                    await self.starttls()
+                    await self.starttls(timeout=timeout)
 
-    async def _maybe_login_on_connect(self) -> None:
+    async def _maybe_login_on_connect(
+        self, timeout: float | UNSET | None = UNSET
+    ) -> None:
         """
         Depending on config, login after connecting.
         """
@@ -620,18 +624,18 @@ class SMTP:
                 raise SMTPException(
                     "username is required when using oauth_token_generator"
                 )
-            await self._ehlo_or_helo_if_needed()
+            await self._ehlo_or_helo_if_needed(timeout)
             if "xoauth2" not in self.server_auth_methods:
                 raise SMTPException(
                     "oauth_token_generator provided but server does not support XOAUTH2"
                 )
             token = await self._oauth_token_generator()
-            await self.auth_xoauth2(self._login_username, token)
+            await self.auth_xoauth2(self._login_username, token, timeout=timeout)
         elif self._login_username is not None:
             login_password = (
                 self._login_password if self._login_password is not None else ""
             )
-            await self.login(self._login_username, login_password)
+            await self.login(self._login_username, login_password, timeout=timeout)
 
     async def execute_command(
         self,
@@ -789,7 +793,7 @@ class SMTP:
 
         :raises SMTPResponseException: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         response = await self.execute_command(b"HELP", timeout=timeout)
         if response.code not in (
@@ -808,7 +812,7 @@ class SMTP:
 
         :raises SMTPResponseException: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         response = await self.execute_command(b"RSET", timeout=timeout)
         if response.code != SMTPStatus.completed:
@@ -822,7 +826,7 @@ class SMTP:
 
         :raises SMTPResponseException: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         response = await self.execute_command(b"NOOP", timeout=timeout)
         if response.code != SMTPStatus.completed:
@@ -844,7 +848,7 @@ class SMTP:
 
         :raises SMTPResponseException: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         if options is None:
             options = []
@@ -885,7 +889,7 @@ class SMTP:
 
         :raises SMTPResponseException: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         if options is None:
             options = []
@@ -938,7 +942,7 @@ class SMTP:
 
         :raises SMTPSenderRefused: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         if options is None:
             options = []
@@ -972,7 +976,7 @@ class SMTP:
 
         :raises SMTPRecipientRefused: on unexpected server response code
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         if options is None:
             options = []
@@ -1004,7 +1008,7 @@ class SMTP:
         :raises SMTPDataError: on unexpected server response code
         :raises SMTPServerDisconnected: connection lost
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         if self.protocol is None:
             raise SMTPServerDisconnected("Connection lost")
@@ -1070,7 +1074,9 @@ class SMTP:
         """
         return extension.lower() in self.esmtp_extensions
 
-    async def _ehlo_or_helo_if_needed(self) -> None:
+    async def _ehlo_or_helo_if_needed(
+        self, timeout: float | UNSET | None = UNSET
+    ) -> None:
         """
         Call self.ehlo() and/or self.helo() if needed.
 
@@ -1079,10 +1085,10 @@ class SMTP:
         """
         if self.is_ehlo_or_helo_needed:
             try:
-                await self.ehlo()
+                await self.ehlo(timeout=timeout)
             except SMTPHeloError as exc:
                 if self.is_connected:
-                    await self.helo()
+                    await self.helo(timeout=timeout)
                 else:
                     raise exc
 
@@ -1142,7 +1148,7 @@ class SMTP:
             tls_context=tls_context,
         )
 
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         protocol = self.protocol
         if protocol is None:
@@ -1211,7 +1217,7 @@ class SMTP:
         support, so if authentication fails, we continue until we've tried
         all methods.
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         if not self.supports_extension("auth"):
             if self.is_connected and self.get_transport_info("sslcontext") is None:
@@ -1431,7 +1437,7 @@ class SMTP:
         On failure, the server sends a base64-encoded JSON error as a challenge.
         We respond with an empty line to get the final error response.
         """
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         encoded = auth_xoauth2_encode(username, access_token)
         response = await self.execute_command(
@@ -1554,7 +1560,7 @@ class SMTP:
 
         async with self._sendmail_lock:
             # Make sure we've done an EHLO for extension checks
-            await self._ehlo_or_helo_if_needed()
+            await self._ehlo_or_helo_if_needed(timeout)
 
             if mailbox_encoding == "utf-8" and not self.supports_extension("smtputf8"):
                 raise SMTPNotSupported("SMTPUTF8 is not supported by this server")
@@ -1685,7 +1691,7 @@ class SMTP:
             raise ValueError("No recipient headers provided in message")
 
         # Make sure we've done an EHLO for extension checks
-        await self._ehlo_or_helo_if_needed()
+        await self._ehlo_or_helo_if_needed(timeout)
 
         utf8_required = not all(
             address.isascii() for address in (sender, *recipients)

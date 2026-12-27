@@ -4,6 +4,7 @@ Timeout tests.
 
 import asyncio
 import ssl
+from typing import Any
 
 import pytest
 
@@ -190,3 +191,42 @@ async def test_protocol_connection_aborted_on_starttls(
         await protocol.start_tls(client_tls_context)
 
     transport.close()
+
+
+@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_delayed_ok)
+@pytest.mark.parametrize(
+    "options",
+    ({"start_tls": None}, {"start_tls": True}, {"username": "test"}),
+    ids=("auto_starttls", "starttls", "login"),
+)
+async def test_connect_timeout_applies_to_whole_connect(
+    smtp_client: SMTP, options: dict[str, Any]
+) -> None:
+    smtp_client.timeout = None
+
+    with pytest.raises(SMTPTimeoutError):
+        await smtp_client.connect(timeout=0.1, **options)
+
+    assert not smtp_client.is_connected
+
+
+@pytest.mark.smtpd_mocks(smtp_EHLO=mock_response_delayed_ok)
+@pytest.mark.parametrize(
+    "command, args",
+    (
+        ("noop", ()),
+        ("mail", ("j@example.com",)),
+        ("login", ("test", "test")),
+        ("starttls", ()),
+        ("sendmail", ("j@example.com", "test@example.com", "blah")),
+    ),
+    ids=lambda value: value if isinstance(value, str) else "",
+)
+async def test_command_timeout_applies_to_initial_ehlo(
+    smtp_client: SMTP, command: str, args: tuple[str, ...]
+) -> None:
+    await smtp_client.connect()
+    smtp_client.timeout = None
+
+    with pytest.raises(SMTPTimeoutError):
+        await getattr(smtp_client, command)(*args, timeout=0.1)

@@ -26,5 +26,5 @@ class DummySMTPAuth(SMTP):
 
         return SMTPResponse(*response)
 
-    async def _ehlo_or_helo_if_needed(self) -> None:
+    async def _ehlo_or_helo_if_needed(self, *args: Any) -> None:
         return None

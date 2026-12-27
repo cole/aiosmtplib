@@ -171,7 +171,7 @@ async def test_disconnected_server_raises_on_starttls(smtp_client: SMTP) -> None
     await smtp_client.connect()
     await smtp_client.ehlo()
 
-    async def mock_ehlo_or_helo_if_needed() -> None:
+    async def mock_ehlo_or_helo_if_needed(*args: Any) -> None:
         pass
 
     smtp_client._ehlo_or_helo_if_needed = mock_ehlo_or_helo_if_needed
@@ -431,7 +431,7 @@ async def test_disconnected_server_data(smtp_client: SMTP) -> None:
     with pytest.raises(SMTPServerDisconnected):
         await smtp_client.execute_command(b"NOOP")
 
-    async def mock_ehlo_or_helo_if_needed() -> None:
+    async def mock_ehlo_or_helo_if_needed(*args: Any) -> None:
         pass
 
     smtp_client._ehlo_or_helo_if_needed = mock_ehlo_or_helo_if_needed

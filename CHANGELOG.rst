@@ -53,6 +53,9 @@ Changelog
 - Bugfix: options passed to ``connect`` are no longer applied while the client is
   in use. Previously, overlapping ``connect`` calls on one client with different
   options could send one server the credentials intended for the other
+- Bugfix: a ``timeout`` passed to ``connect`` now also applies to the ``EHLO``,
+  ``STARTTLS`` and login commands sent while connecting, and one passed to any other
+  method to the ``EHLO`` sent if needed. Previously the client's default was used
 
 
 5.1.5

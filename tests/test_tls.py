@@ -426,7 +426,7 @@ async def test_starttls_when_disconnected_during_ehlo(
     async with smtp_client:
         await smtp_client.ehlo()
 
-        async def ehlo_then_disconnect() -> None:
+        async def ehlo_then_disconnect(*args: Any) -> None:
             smtp_client.close()
 
         monkeypatch.setattr(
