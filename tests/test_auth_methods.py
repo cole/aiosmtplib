@@ -437,3 +437,19 @@ async def test_login_falls_back_without_md5(
         b"*",
         b"AUTH PLAIN " + encoded,
     ]
+
+
+async def test_login_bad_sequence_after_failure_raises(
+    mock_auth: DummySMTPAuth,
+) -> None:
+    """After a failed attempt, a 503 can't mean that we're already authenticated."""
+    mock_auth.server_auth_methods = ["plain", "login"]
+    mock_auth.responses.extend(
+        [FAILURE_RESPONSE, (SMTPStatus.bad_command_sequence, "Too many attempts")]
+    )
+
+    with pytest.raises(SMTPAuthenticationError) as excinfo:
+        await mock_auth.login("username", "bogus")
+
+    assert excinfo.value.code == SMTPStatus.bad_command_sequence
+    assert excinfo.value.__notes__ == ["plain also failed: 535 Nope"]

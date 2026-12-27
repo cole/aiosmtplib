@@ -1237,7 +1237,7 @@ class SMTP:
             try:
                 response = await auth_method(username, password, timeout=timeout)
             except SMTPAuthenticationError as exc:
-                if exc.code == SMTPStatus.bad_command_sequence:
+                if exc.code == SMTPStatus.bad_command_sequence and not failures:
                     # Already authenticated (RFC 4954 section 4)
                     return SMTPResponse(exc.code, exc.message)
                 for failure in failures:
