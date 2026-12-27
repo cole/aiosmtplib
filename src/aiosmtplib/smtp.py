@@ -604,6 +604,9 @@ class SMTP:
         if response.code != SMTPStatus.ready:
             raise SMTPConnectResponseError(response.code, response.message)
 
+        if not protocol.is_connected:
+            self.close()
+
         return response
 
     async def _maybe_start_tls_on_connect(

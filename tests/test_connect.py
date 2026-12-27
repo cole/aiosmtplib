@@ -595,3 +595,32 @@ async def test_connect_invalid_config_releases_lock(smtp_client: SMTP) -> None:
 
     await asyncio.wait_for(smtp_client.connect(), timeout=5.0)
     await smtp_client.quit()
+
+
+async def test_connect_cleans_up_if_disconnected_before_create_connection_returns(
+    smtp_client: SMTP, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loop = asyncio.get_running_loop()
+    real_create_connection = loop.create_connection
+
+    async def drop_after_greeting(protocol_factory: Any, *args: Any, **kwargs: Any):
+        transport, protocol = await real_create_connection(
+            protocol_factory, *args, **kwargs
+        )
+        protocol.data_received(b"220 Ready\r\n")
+        transport.close()
+        protocol.connection_lost(None)
+        return transport, protocol
+
+    with monkeypatch.context() as patch:
+        patch.setattr(loop, "create_connection", drop_after_greeting)
+        response = await smtp_client.connect(start_tls=False)
+
+    assert response.code == SMTPStatus.ready
+    assert not smtp_client.is_connected
+    assert smtp_client.protocol is None
+    assert smtp_client.transport is None
+
+    # The connect lock must have been released so a subsequent connect works
+    await asyncio.wait_for(smtp_client.connect(), timeout=5.0)
+    await smtp_client.quit()
