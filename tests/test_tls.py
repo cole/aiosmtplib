@@ -114,7 +114,15 @@ async def test_starttls_with_explicit_server_hostname(
 
 @pytest.mark.smtpd_options(tls=False)
 @pytest.mark.smtpd_mocks(smtp_EHLO=ehlo_reply("250 HELP"))
-async def test_starttls_not_supported(smtp_client: SMTP) -> None:
+async def test_starttls_not_supported(
+    smtp_client: SMTP, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_build_tls_context() -> None:
+        raise AssertionError("TLS context should not be built")
+
+    monkeypatch.setattr(smtp_client, "_build_tls_context", fail_build_tls_context)
+    smtp_client.tls_context = None
+
     async with smtp_client:
         await smtp_client.ehlo()
 

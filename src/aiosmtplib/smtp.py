@@ -1172,10 +1172,10 @@ class SMTP:
         if timeout is UNSET:
             timeout = self.timeout
 
-        tls_context = await self._get_tls_context()
-
         if not self.supports_extension("starttls"):
             raise SMTPException("SMTP STARTTLS extension not supported by server.")
+
+        tls_context = await self._get_tls_context()
 
         # Without a server hostname, the ssl module skips the hostname check
         if server_hostname is None and tls_context.check_hostname:
