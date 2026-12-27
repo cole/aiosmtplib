@@ -59,6 +59,10 @@ Changelog
 - Bugfix: the socket is now closed immediately if a command times out or is cancelled.
   Previously, it stayed open for as long as the server didn't read the data already
   buffered
+- Bugfix: ``send_message`` and ``send`` now support multiple addresses in an ASCII
+  ``email.header.Header``. Previously this raised ``ValueError``, or sent them to the
+  server as one invalid address. Multiple addresses in an encoded ``Header`` are
+  ambiguous, and always raise ``ValueError``
 
 
 5.1.5

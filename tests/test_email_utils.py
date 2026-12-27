@@ -605,3 +605,44 @@ def test_extract_sender_empty_address_returns_none() -> None:
 
     sender = extract_sender(message)
     assert sender is None
+
+
+@pytest.mark.parametrize(
+    "header",
+    (
+        "alice@example.com, bob@example.com",
+        "alice@example.com,bob@example.com",
+        "Alice <alice@example.com>, Bob <bob@example.com>",
+        "friends: alice@example.com, bob@example.com;",
+    ),
+    ids=("spaced", "unspaced", "display_names", "group"),
+)
+def test_extract_recipients_multiple_addresses_in_header(header: str) -> None:
+    message = Message()
+    message["To"] = Header(header)
+
+    assert extract_recipients(message) == ["alice@example.com", "bob@example.com"]
+
+
+@pytest.mark.parametrize(
+    "header",
+    (
+        "alice@example.com,bob@example.com",
+        "eve@example.com, ålice <alice@example.com>",
+    ),
+    ids=("addresses", "address_display_name"),
+)
+def test_extract_recipients_ambiguous_encoded_header(header: str) -> None:
+    """Commas in an encoded header may be part of a display name."""
+    message = Message()
+    message["To"] = Header(header, "utf-8")
+
+    with pytest.raises(ValueError, match="Unable to parse addresses"):
+        extract_recipients(message)
+
+
+def test_extract_recipients_encoded_header_without_addresses() -> None:
+    message = Message()
+    message["To"] = Header("undisclosed-recipients:;", "utf-8")
+
+    assert extract_recipients(message) == []

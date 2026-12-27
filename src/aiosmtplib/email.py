@@ -136,12 +136,23 @@ def _extract_header_addresses(header: email.header.Header, /) -> list[str]:
         (str(part, encoding=charset or "ascii"), charset)
         for part, charset in encoded_parts
     ]
-    if len(parts) <= 1:
-        return [
-            parse_address(text)
-            for text, _ in parts
-            if not NO_ADDRESSES_REGEX.fullmatch(text)
-        ]
+    if not parts:
+        return []
+    if len(parts) == 1:
+        text, charset = parts[0]
+        if charset in (None, "us-ascii"):
+            return extract_addresses(text)
+        if NO_ADDRESSES_REGEX.fullmatch(text):
+            return []
+        # Commas may be part of a display name, so only allow a single address
+        addresses = [addr for _, addr in email.utils.getaddresses([text])]
+        if len(addresses) != 1 or not addresses[0]:
+            raise ValueError(
+                f"Unable to parse addresses from header {text!r}; multiple "
+                "addresses must be in ASCII parts, separated by commas"
+            )
+        _validate_address(addresses[0])
+        return addresses
 
     header_text = " ".join(
         text if charset in (None, "us-ascii") else ENCODED_TEXT_PLACEHOLDER
