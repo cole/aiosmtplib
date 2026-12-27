@@ -1100,3 +1100,34 @@ async def test_protocol_response_timeout_aborts_transport(
         await driver.protocol.execute_command(b"NOOP", timeout=0.01)
 
     assert driver.transport.aborted
+
+
+async def test_protocol_incremental_multiline_response(
+    driver: ProtocolDriver,
+) -> None:
+    for _ in range(1000):
+        driver.feed(b"250-\n")
+    driver.feed(b"250 ok\r\n")
+
+    response = await driver.protocol.read_response(timeout=1.0)
+    assert response.code == 250
+    assert response.message == "\n" * 1000 + "ok"
+    assert driver.protocol._buffer == bytearray()
+    assert driver.protocol._response_lines == []
+    assert driver.protocol._response_bytes == 0
+
+
+async def test_protocol_incremental_continuation_overrun(
+    driver: ProtocolDriver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("aiosmtplib.protocol.MAX_RESPONSE_LENGTH", 32)
+    for _ in range(10):
+        driver.feed(b"250-spam\r\n")
+
+    with pytest.raises(SMTPResponseException, match="Response too long"):
+        await driver.protocol.read_response(timeout=1.0)
+
+    assert driver.transport.closed
+    assert driver.protocol._buffer == bytearray()
+    assert driver.protocol._response_lines == []
+    assert driver.protocol._response_bytes == 0

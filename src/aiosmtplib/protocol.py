@@ -127,6 +127,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         super().__init__(loop=loop)
         self._over_ssl = False
         self._buffer = bytearray()
+        self._response_lines: list[bytes] = []
+        self._response_bytes = 0
         self._response_waiter: asyncio.Future[SMTPResponse] | None = None
         # True only while a command is actually awaiting a response. Used to
         # discard unsolicited data that arrives between commands, which would
@@ -153,6 +155,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         self.transport = cast(asyncio.Transport, transport)
         self._over_ssl = transport.get_extra_info("sslcontext") is not None
+        self._clear_response_buffer()
         self._response_waiter = self._loop.create_future()
         self._command_lock = asyncio.Lock()
         self._quit_sent = False
@@ -201,8 +204,9 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             return
 
         self._buffer.extend(data)
+        self._response_bytes += len(data)
 
-        if len(self._buffer) > MAX_RESPONSE_LENGTH:
+        if self._response_bytes > MAX_RESPONSE_LENGTH:
             self._fail_response(
                 self._response_waiter,
                 SMTPResponseException(
@@ -223,6 +227,11 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             if response is not None:
                 self._response_waiter.set_result(response)
 
+    def _clear_response_buffer(self) -> None:
+        del self._buffer[:]
+        self._response_lines.clear()
+        self._response_bytes = 0
+
     def _fail_response(
         self, waiter: "asyncio.Future[SMTPResponse]", exc: BaseException
     ) -> None:
@@ -232,7 +241,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         Once a reply cannot be parsed we no longer know where the next one
         starts, so the connection cannot be reused safely.
         """
-        del self._buffer[:]
+        self._clear_response_buffer()
         self._set_response_exception(waiter, exc)
         if self.transport is not None and not self.transport.is_closing():
             self.transport.close()
@@ -267,15 +276,13 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
 
     def _read_response_from_buffer(self) -> SMTPResponse | None:
         """Parse the actual response (if any) from the data buffer"""
-        code = -1
-        message_lines: list[bytes] = []
         offset = 0
-        message_complete = False
 
         while True:
             line_end_index = self._buffer.find(b"\n", offset)
             if line_end_index == -1:
-                break
+                del self._buffer[:offset]
+                return None
 
             line = bytes(self._buffer[offset : line_end_index + 1])
 
@@ -292,22 +299,16 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
                     f"Malformed SMTP response line: {error_text}",
                 )
 
-            code = int(code_match[0])
-            offset += len(line)
-            message_lines.append(line[4:].strip(b" \t\r\n"))
+            offset = line_end_index + 1
+            self._response_lines.append(line[4:].strip(b" \t\r\n"))
             if line[3:4] != b"-":
-                message_complete = True
-                break
-
-        if message_complete:
-            response = SMTPResponse(
-                code, b"\n".join(message_lines).decode("utf-8", "surrogateescape")
-            )
-            # Commands aren't pipelined, so anything left over is unsolicited
-            del self._buffer[:]
-            return response
-        else:
-            return None
+                code = int(code_match[0])
+                message = b"\n".join(self._response_lines).decode(
+                    "utf-8", "surrogateescape"
+                )
+                # Commands aren't pipelined, so anything left over is unsolicited
+                self._clear_response_buffer()
+                return SMTPResponse(code, message)
 
     async def read_response(self, timeout: float | None = None) -> SMTPResponse:
         """
@@ -506,7 +507,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             # Any bytes still buffered here are plaintext a MITM may have
             # injected; discard them so they cannot be misread as part of the
             # encrypted session once the handshake completes.
-            del self._buffer[:]
+            self._clear_response_buffer()
 
             try:
                 tls_transport = await self._loop.start_tls(
