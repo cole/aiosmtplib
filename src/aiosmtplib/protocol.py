@@ -237,9 +237,14 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             self.transport.close()
 
     def eof_received(self) -> bool:
-        exc = SMTPServerDisconnected("Unexpected EOF received")
         if self._response_waiter and not self._response_waiter.done():
-            self._set_response_exception(self._response_waiter, exc)
+            if self._quit_sent:
+                self._response_waiter.set_result(
+                    SMTPResponse(SMTPStatus.closing.value, "")
+                )
+            else:
+                exc = SMTPServerDisconnected("Unexpected EOF received")
+                self._set_response_exception(self._response_waiter, exc)
 
         # Returning false closes the transport
         return False

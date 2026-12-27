@@ -477,6 +477,20 @@ async def test_protocol_connection_lost_after_quit_resolves_waiter(
     assert response.code == 221
 
 
+async def test_protocol_eof_received_after_quit_resolves_waiter(
+    driver: ProtocolDriver,
+) -> None:
+    driver.protocol._quit_sent = True
+    waiter = driver.protocol._response_waiter
+    assert waiter is not None and not waiter.done()
+
+    assert not driver.protocol.eof_received()
+
+    assert waiter.done()
+    assert waiter.exception() is None
+    assert waiter.result().code == 221
+
+
 async def test_protocol_connection_lost_without_quit_raises(
     driver: ProtocolDriver,
 ) -> None:
