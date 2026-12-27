@@ -126,20 +126,16 @@ def _extract_header_addresses(header: email.header.Header, /) -> list[str]:
     :raises ValueError: if the addresses can't be determined unambiguously
     """
     encoded_parts = email.header.decode_header(header)
-    if len(encoded_parts) == 1 and encoded_parts[0][1] == "unknown-8bit":
-        # Raw non-ASCII header, from a message parsed from bytes
-        return extract_addresses(
-            str(encoded_parts[0][0], encoding="utf-8", errors="surrogateescape")
-        )
-
-    parts = [
-        (str(part, encoding=charset or "ascii"), charset)
-        for part, charset in encoded_parts
-    ]
-    if not parts:
+    if not encoded_parts:
         return []
-    if len(parts) == 1:
-        text, charset = parts[0]
+    if len(encoded_parts) == 1:
+        part, charset = encoded_parts[0]
+        if charset == "unknown-8bit":
+            # Raw non-ASCII header, from a message parsed from bytes
+            return extract_addresses(
+                str(part, encoding="utf-8", errors="surrogateescape")
+            )
+        text = str(part, encoding=charset or "ascii")
         if charset in (None, "us-ascii"):
             return extract_addresses(text)
         if NO_ADDRESSES_REGEX.fullmatch(text):
@@ -155,8 +151,10 @@ def _extract_header_addresses(header: email.header.Header, /) -> list[str]:
         return addresses
 
     header_text = " ".join(
-        text if charset in (None, "us-ascii") else ENCODED_TEXT_PLACEHOLDER
-        for text, charset in parts
+        str(part, encoding=charset or "ascii")
+        if charset in (None, "us-ascii")
+        else ENCODED_TEXT_PLACEHOLDER
+        for part, charset in encoded_parts
     )
     addresses = [addr for _, addr in email.utils.getaddresses([header_text])]
     for address in addresses:

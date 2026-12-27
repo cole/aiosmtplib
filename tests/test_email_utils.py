@@ -658,6 +658,16 @@ def test_extract_recipients_ambiguous_encoded_header(header: str) -> None:
         extract_recipients(message)
 
 
+def test_extract_recipients_multipart_unknown_8bit_header() -> None:
+    header = Header()
+    header.append(b"\xc3\xa5lice", "unknown-8bit")
+    header.append(b"<alice@example.com>", "us-ascii")
+    message = Message()
+    message["To"] = header
+
+    assert extract_recipients(message) == ["alice@example.com"]
+
+
 def test_extract_recipients_encoded_header_without_addresses() -> None:
     message = Message()
     message["To"] = Header("undisclosed-recipients:;", "utf-8")
