@@ -287,8 +287,13 @@ class SMTP:
     ) -> None:
         """Update our configuration from the kwargs provided.
 
-        This method can be called multiple times.
+        This method can be called multiple times. If the resulting configuration
+        is invalid, the previous one is kept.
+
+        :raises ValueError: mutually exclusive options provided
         """
+        previous_settings = self.__dict__.copy()
+
         if hostname is not UNSET:
             self.hostname = hostname
         if use_tls is not None:
@@ -322,6 +327,12 @@ class SMTP:
             self.socket_path = socket_path
         if sock is not UNSET:
             self.sock = sock
+
+        try:
+            self._validate_config()
+        except ValueError:
+            self.__dict__.update(previous_settings)
+            raise
 
     def _validate_config(self) -> None:
         if self._login_password is not None and self._oauth_token_generator is not None:
@@ -476,7 +487,6 @@ class SMTP:
             password=password,
             oauth_token_generator=oauth_token_generator,
         )
-        self._validate_config()
 
         if self.is_connected:
             raise SMTPException("SMTP instance is already connected")
@@ -1130,7 +1140,6 @@ class SMTP:
             cert_bundle=cert_bundle,
             tls_context=tls_context,
         )
-        self._validate_config()
 
         await self._ehlo_or_helo_if_needed()
 

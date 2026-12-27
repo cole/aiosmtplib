@@ -382,3 +382,27 @@ async def test_starttls_invalid_config_raises_before_ehlo(
 
         assert smtp_client.is_ehlo_or_helo_needed
         assert not any(command == "EHLO" for command, _ in received_commands)
+
+
+async def test_connect_invalid_config_is_not_saved(smtp_client: SMTP) -> None:
+    with pytest.raises(ValueError):
+        await smtp_client.connect(
+            hostname="invalid.example.com", use_tls=True, start_tls=True
+        )
+
+    await smtp_client.connect()
+
+    assert smtp_client.is_connected
+    assert not smtp_client.use_tls
+
+    await smtp_client.quit()
+
+
+async def test_starttls_invalid_config_is_not_saved(smtp_client: SMTP) -> None:
+    async with smtp_client:
+        with pytest.raises(ValueError):
+            await smtp_client.starttls(client_cert="test.cert")
+
+        await smtp_client.starttls()
+
+        assert smtp_client.client_cert is None

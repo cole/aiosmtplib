@@ -48,6 +48,8 @@ Changelog
 - Bugfix: ``send_message`` and ``send`` no longer append ``BODY=8BITMIME`` when
   ``mail_options`` already specifies a ``BODY=`` parameter, and serialize with 7-bit
   transfer encoding when ``BODY=7BIT`` is given
+- Bugfix: options passed to ``connect`` or ``starttls`` are no longer saved if they
+  raise ``ValueError``. Previously, later calls could fail or use the rejected options
 
 
 5.1.5
