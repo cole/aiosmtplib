@@ -56,6 +56,9 @@ Changelog
 - Bugfix: a ``timeout`` passed to ``connect`` now also applies to the ``EHLO``,
   ``STARTTLS`` and login commands sent while connecting, and one passed to any other
   method to the ``EHLO`` sent if needed. Previously the client's default was used
+- Bugfix: the socket is now closed immediately if a command times out or is cancelled.
+  Previously, it stayed open for as long as the server didn't read the data already
+  buffered
 
 
 5.1.5

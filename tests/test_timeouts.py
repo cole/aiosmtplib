@@ -230,3 +230,25 @@ async def test_command_timeout_applies_to_initial_ehlo(
 
     with pytest.raises(SMTPTimeoutError):
         await getattr(smtp_client, command)(*args, timeout=0.1)
+
+
+@pytest.mark.smtpd_mocks(smtp_DATA=mock_response_start_data_stall)
+@pytest.mark.parametrize("cancel", (False, True), ids=("timeout", "cancel"))
+async def test_data_upload_stall_releases_socket(
+    smtp_client: SMTP, cancel: bool
+) -> None:
+    """Closing must not wait to send data that the server isn't reading."""
+    await smtp_client.connect()
+    await smtp_client.mail("j@example.com")
+    await smtp_client.rcpt("test@example.com")
+    protocol = smtp_client.protocol
+    assert protocol is not None
+
+    message = b"x" * (8 * 1024 * 1024)
+    with pytest.raises(TimeoutError):
+        if cancel:
+            await asyncio.wait_for(smtp_client.data(message), 0.2)
+        else:
+            await smtp_client.data(message, timeout=0.2)
+
+    await asyncio.wait_for(protocol._closed_future, 1.0)

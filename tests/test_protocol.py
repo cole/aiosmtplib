@@ -12,6 +12,7 @@ import pytest
 
 from aiosmtplib import (
     SMTPDataError,
+    SMTPReadTimeoutError,
     SMTPResponseException,
     SMTPServerDisconnected,
     SMTPTimeoutError,
@@ -555,12 +556,17 @@ class _WriteRecordingTransport(_FakeTransport):
         super().__init__()
         self.writes: list[bytes] = []
         self.closed = False
+        self.aborted = False
 
     def write(self, data: bytes) -> None:
         self.writes.append(data)
 
     def close(self) -> None:
         self.closed = True
+
+    def abort(self) -> None:
+        self.closed = True
+        self.aborted = True
 
     def is_closing(self) -> bool:
         return self.closed
@@ -1109,3 +1115,14 @@ async def test_protocol_data_command_dot_stuffing() -> None:
     assert b"".join(transport.writes[1:]) == (
         b"..a\r\n..\r\n...b\r\n..\r\nmid.dle\r\n..\r\n.\r\n"
     )
+
+
+async def test_protocol_response_timeout_aborts_transport() -> None:
+    protocol = SMTPProtocol()
+    transport = _WriteRecordingTransport()
+    protocol.connection_made(transport)
+
+    with pytest.raises(SMTPReadTimeoutError):
+        await protocol.execute_command(b"NOOP", timeout=0.01)
+
+    assert transport.aborted
