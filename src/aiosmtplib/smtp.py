@@ -1694,7 +1694,7 @@ class SMTP:
         await self._ehlo_or_helo_if_needed(timeout)
 
         utf8_required = not all(
-            address.isascii() for address in (sender, *recipients)
+            parse_address(address).isascii() for address in (sender, *recipients)
         ) or has_non_ascii_addresses(message)
 
         if utf8_required:

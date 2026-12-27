@@ -620,6 +620,25 @@ async def test_send_message_smtputf8_reply_to_not_supported(
 
 
 @pytest.mark.smtpd_options(smtputf8=False)
+async def test_send_message_non_ascii_display_names_without_smtputf8(
+    smtp_client: SMTP,
+    message: email.message.EmailMessage,
+    received_messages: list[email.message.EmailMessage],
+) -> None:
+    async with smtp_client:
+        errors, _ = await smtp_client.send_message(
+            message,
+            sender="Jöhn Doe <john@example.com>",
+            recipients=["Jäne Doe <jane@example.com>"],
+        )
+
+    assert not errors
+    assert len(received_messages) == 1
+    assert received_messages[0]["X-MailFrom"] == "john@example.com"
+    assert received_messages[0]["X-RcptTo"] == "jane@example.com"
+
+
+@pytest.mark.smtpd_options(smtputf8=False)
 async def test_send_compat32_message_utf8_text_without_smtputf8(
     smtp_client: SMTP,
     compat32_message: email.message.Message,
