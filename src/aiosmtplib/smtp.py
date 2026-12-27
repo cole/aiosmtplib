@@ -357,10 +357,16 @@ class SMTP:
                 "Either a socket or a socket path must be provided, not both"
             )
 
-        if (self.sock or self.socket_path) and self.port is not None:
+        if (self.sock is not None or self.socket_path is not None) and (
+            self.port is not None
+        ):
             raise ValueError("If using a socket, port is not required")
 
-        if (self.sock or self.socket_path) and self.use_tls and self.hostname is None:
+        if (
+            (self.sock is not None or self.socket_path is not None)
+            and self.use_tls
+            and self.hostname is None
+        ):
             raise ValueError("If using a socket with TLS, hostname is required")
 
         if self.local_hostname is not None:
