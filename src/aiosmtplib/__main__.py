@@ -9,7 +9,7 @@ raw_recipients = input("To: ")  # nosec
 
 hostname = raw_hostname or "localhost"
 port = int(raw_port) if raw_port else SMTP_PORT
-recipients = raw_recipients.split(",")
+recipients = [recipient.strip() for recipient in raw_recipients.split(",")]
 lines: list[str] = []
 
 print("Enter message, end with ^D:")
@@ -19,9 +19,8 @@ while True:
     except EOFError:
         break
 
-message = "\n".join(lines)
-message_len = len(message.encode("utf-8"))
-print(f"Message length (bytes): {message_len}")
+message = "\n".join(lines).encode("utf-8")
+print(f"Message length (bytes): {len(message)}")
 
 errors, response = send_sync(
     message,
@@ -31,5 +30,8 @@ errors, response = send_sync(
     port=port,
     start_tls=False,
 )
+
+for recipient, error in errors.items():
+    print(f"Recipient refused: {recipient} ({error})")
 
 print(f"Server response: {response}")

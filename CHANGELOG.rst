@@ -63,6 +63,8 @@ Changelog
   ``email.header.Header``. Previously this raised ``ValueError``, or sent them to the
   server as one invalid address. Multiple addresses in an encoded ``Header`` are
   ambiguous, and always raise ``ValueError``
+- Bugfix: ``python -m aiosmtplib`` now supports non-ASCII messages, and prints any
+  refused recipients
 
 
 5.1.5
