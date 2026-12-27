@@ -1407,9 +1407,12 @@ class SMTP:
         with the initial request, and again if we're prompted for it.
         """
         encoded_username, encoded_password = auth_login_encode(username, password)
-        initial_response = await self.execute_command(
-            b"AUTH", b"LOGIN", encoded_username, timeout=timeout
+        initial_args = (
+            (b"AUTH", b"LOGIN", encoded_username)
+            if encoded_username
+            else (b"AUTH", b"LOGIN")
         )
+        initial_response = await self.execute_command(*initial_args, timeout=timeout)
 
         if initial_response.code != SMTPStatus.auth_continue:
             raise SMTPAuthenticationError(

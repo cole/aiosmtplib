@@ -319,6 +319,20 @@ async def test_auth_login_username_prompt(mock_auth: DummySMTPAuth) -> None:
     ]
 
 
+async def test_auth_login_empty_username_omits_initial_response(
+    mock_auth: DummySMTPAuth,
+) -> None:
+    mock_auth.responses.extend([USERNAME_PROMPT, PASSWORD_PROMPT, SUCCESS_RESPONSE])
+    await mock_auth.auth_login("", "password")
+
+    _, encoded_password = auth_login_encode("", "password")
+    assert mock_auth.received_commands == [
+        b"AUTH LOGIN",
+        b"",
+        encoded_password,
+    ]
+
+
 async def test_auth_login_username_prompt_error(mock_auth: DummySMTPAuth) -> None:
     mock_auth.responses.extend([USERNAME_PROMPT, FAILURE_RESPONSE])
 
