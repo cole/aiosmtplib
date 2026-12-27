@@ -29,8 +29,8 @@ __all__ = (
 # new command), and so can't appear in a mailbox outside of a quoted-string
 # local part. Whitespace here includes CR/LF, so this also serves as a first
 # line of defence against command injection.
-ADDRESS_INJECTION_REGEX = re.compile(r'[\s<>"]')
-QUOTED_LOCAL_PART_REGEX = re.compile(r'^"(?:[^"\\\r\n]|\\.)*"')
+ADDRESS_INJECTION_REGEX = re.compile(r'[\s\x00-\x1f\x7f<>"]')
+QUOTED_LOCAL_PART_REGEX = re.compile(r'^"(?:[^"\\\x00-\x1f\x7f]|\\[^\x00-\x1f\x7f])*"')
 # Blank, or a group with no members (e.g. "undisclosed-recipients:;")
 NO_ADDRESSES_REGEX = re.compile(r'\s*(?:[^:;,<>@"]*:\s*;\s*)?')
 # Stands in for the encoded parts of a header when parsing addresses

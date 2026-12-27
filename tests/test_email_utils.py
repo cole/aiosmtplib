@@ -78,8 +78,25 @@ def test_quote_address(email: str) -> None:
         "test@example.com>",
         "test@example.com >",
         "test@example.com\r\nRCPT TO:<hijacker@example.com>",
+        '"a\\\rb"@',
+        "test\x00@example.com",
+        "test\x1b@example.com",
+        "test\x7f@example.com",
+        '"test\x00"@example.com',
     ),
-    ids=("auth_param", "dsn_params", "tab", "trailing_>", "space_then_>", "crlf"),
+    ids=(
+        "auth_param",
+        "dsn_params",
+        "tab",
+        "trailing_>",
+        "space_then_>",
+        "crlf",
+        "quoted_escaped_cr",
+        "nul",
+        "esc",
+        "del",
+        "quoted_nul",
+    ),
 )
 def test_parse_address_rejects_injection(address: str) -> None:
     with pytest.raises(ValueError):
