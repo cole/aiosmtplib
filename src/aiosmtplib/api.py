@@ -7,7 +7,6 @@ import email.message
 import socket
 import ssl
 from collections.abc import Callable, Sequence
-from typing import cast
 
 from .response import SMTPResponse
 from .smtp import DEFAULT_TIMEOUT, SMTP
@@ -98,15 +97,6 @@ async def send(
     :raises ValueError: required arguments missing or mutually exclusive options
         provided
     """
-    if isinstance(message, (str, bytes)):
-        if not recipients:
-            raise ValueError("Recipients must be provided with raw messages.")
-        if sender is None:
-            raise ValueError("Sender must be provided with raw messages.")
-
-    sender = cast(str, sender)
-    recipients = cast(str | Sequence[str], recipients)
-
     client = SMTP(
         hostname=hostname,
         port=port,
@@ -127,25 +117,29 @@ async def send(
         oauth_token_generator=oauth_token_generator,
     )
 
-    async with client:
-        if isinstance(message, (str, bytes)):
-            result = await client.sendmail(
+    if isinstance(message, (str, bytes)):
+        if not recipients:
+            raise ValueError("Recipients must be provided with raw messages.")
+        if sender is None:
+            raise ValueError("Sender must be provided with raw messages.")
+
+        async with client:
+            return await client.sendmail(
                 sender,
                 recipients,
                 message,
                 mail_options=mail_options,
                 rcpt_options=rcpt_options,
             )
-        else:
-            result = await client.send_message(
-                message,
-                sender=sender,
-                recipients=recipients,
-                mail_options=mail_options,
-                rcpt_options=rcpt_options,
-            )
 
-    return result
+    async with client:
+        return await client.send_message(
+            message,
+            sender=sender,
+            recipients=recipients,
+            mail_options=mail_options,
+            rcpt_options=rcpt_options,
+        )
 
 
 def send_sync(

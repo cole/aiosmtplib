@@ -23,8 +23,8 @@ class SMTPException(Exception):
     """
 
     def __init__(self, message: str, /) -> None:
+        super().__init__(message)
         self.message = message
-        self.args = (message,)
 
 
 class SMTPServerDisconnected(SMTPException, ConnectionError):
@@ -70,8 +70,8 @@ class SMTPResponseException(SMTPException):
     """
 
     def __init__(self, code: int, message: str, /) -> None:
+        super().__init__(message)
         self.code = code
-        self.message = message
         self.args = (code, message)
 
 
@@ -105,8 +105,7 @@ class SMTPSenderRefused(SMTPResponseException):
     """
 
     def __init__(self, code: int, message: str, sender: str, /) -> None:
-        self.code = code
-        self.message = message
+        super().__init__(code, message)
         self.sender = sender
         self.args = (code, message, sender)
 
@@ -117,8 +116,7 @@ class SMTPRecipientRefused(SMTPResponseException):
     """
 
     def __init__(self, code: int, message: str, recipient: str, /) -> None:
-        self.code = code
-        self.message = message
+        super().__init__(code, message)
         self.recipient = recipient
         self.args = (code, message, recipient)
 
@@ -129,6 +127,6 @@ class SMTPRecipientsRefused(SMTPException):
     """
 
     def __init__(self, recipients: list[SMTPRecipientRefused], /) -> None:
+        super().__init__(str(recipients))
         self.recipients = recipients
-        self.message = str(recipients)
         self.args = (recipients,)

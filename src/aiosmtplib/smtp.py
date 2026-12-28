@@ -7,6 +7,7 @@ Implements SMTP, ESMTP & Auth methods.
 import asyncio
 import contextlib
 import email.message
+import os
 import socket
 import ssl
 import threading
@@ -555,7 +556,7 @@ class SMTP:
         elif self.socket_path is not None:
             connect_coro = self.loop.create_unix_connection(
                 lambda: protocol,
-                path=self.socket_path,  # type: ignore
+                path=os.fsdecode(self.socket_path),
                 ssl=tls_context,
                 server_hostname=server_hostname,
                 ssl_handshake_timeout=ssl_handshake_timeout,
