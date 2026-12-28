@@ -34,35 +34,50 @@ GitHub = "https://github.com/cole/aiosmtplib"
 [project.optional-dependencies]
 uvloop = ["uvloop>=0.18; sys_platform != 'win32'"]
 
+[dependency-groups]
+test = [
+    "aiosmtpd>=1.4.2",
+    "hypothesis>=6.56",
+    "pytest>=8.4",
+    "pytest-asyncio>=1.4",
+    "pytest-cov>=4.0",
+    "trustme>=0.9.0",
+]
+docs = [
+    "furo>=2023.9.10",
+    "sphinx>=7.0.0",
+    "sphinx_autodoc_typehints>=1.24.0",
+    "sphinx-copybutton>=0.5.0",
+]
+lint = [
+    "ruff>=0.16",
+]
+typecheck = [
+    "mypy>=1.15",
+    "pyright>=1.1.400",
+    "ty>=0.0.1",
+]
+dev = [
+    { include-group = "docs" },
+    { include-group = "lint" },
+    { include-group = "test" },
+    { include-group = "typecheck" },
+    "poethepoet>=0.32",
+]
+
 [tool.hatch.version]
 path = "src/aiosmtplib/__init__.py"
 
-[tool.uv]
-# Rebuild for `uvx --with .` when the source changes, not just pyproject.toml.
-cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
-
 [tool.poe.tasks]
-lint = { cmd = "uvx ruff check src tests", help = "Lint with ruff" }
-format = { cmd = "uvx ruff format src tests", help = "Format with ruff" }
-format-check = { cmd = "uvx ruff format --check src tests", help = "Check formatting (no writes)" }
+lint = { cmd = "ruff check src tests", help = "Lint with ruff" }
+format = { cmd = "ruff format src tests", help = "Format with ruff" }
+format-check = { cmd = "ruff format --check src tests", help = "Check formatting (no writes)" }
 test = { cmd = "pytest", help = "Run the test suite" }
-coverage-report = { cmd = "uvx coverage report --fail-under=100", help = "Report coverage (fails under 100%)" }
-docs = { cmd = "uv run --with-requirements docs/requirements.txt --with . python -m sphinx -nWT -b html docs docs/build/html", help = "Build the HTML docs" }
-
-[tool.poe.tasks.typecheck-mypy]
-help = "Type check with mypy"
-default_item_type = "cmd"
-sequence = ["uvx mypy src/aiosmtplib", "uvx --with . mypy tests/type_usage.py"]
-
-[tool.poe.tasks.typecheck-pyright]
-help = "Type check with pyright"
-default_item_type = "cmd"
-sequence = ["uvx pyright src/aiosmtplib", "uvx --with . pyright tests/type_usage.py"]
-
-[tool.poe.tasks.typecheck-ty]
-help = "Type check with ty"
-default_item_type = "cmd"
-sequence = ["uvx ty check src/aiosmtplib", "uvx --with . ty check tests/type_usage.py"]
+coverage-report = { cmd = "coverage report --fail-under=100", help = "Report coverage (fails under 100%)" }
+docs = { cmd = "python -m sphinx -nWT -b html docs docs/build/html", help = "Build the HTML docs" }
+typecheck-mypy = { cmd = "mypy src/aiosmtplib tests/type_usage.py", help = "Type check with mypy" }
+typecheck-pyright = { cmd = "pyright src/aiosmtplib tests/type_usage.py", help = "Type check with pyright" }
+typecheck-ty = { cmd = "ty check src/aiosmtplib tests/type_usage.py", help = "Type check with ty" }
 
 [tool.poe.tasks.typecheck]
 help = "Run all type checkers (mypy, pyright, ty)"
