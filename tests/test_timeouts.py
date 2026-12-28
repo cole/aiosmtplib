@@ -239,6 +239,15 @@ async def test_data_upload_stall_releases_socket(
     await smtp_client.rcpt("test@example.com")
     protocol = smtp_client.protocol
     assert protocol is not None
+    closed = asyncio.Event()
+    original_callback = protocol._connection_lost_callback
+
+    def on_connection_lost(proto: SMTPProtocol) -> None:
+        if original_callback is not None:
+            original_callback(proto)
+        closed.set()
+
+    protocol._connection_lost_callback = on_connection_lost
 
     message = b"x" * (8 * 1024 * 1024)
     with pytest.raises(TimeoutError):
@@ -247,4 +256,4 @@ async def test_data_upload_stall_releases_socket(
         else:
             await smtp_client.data(message, timeout=0.2)
 
-    await asyncio.wait_for(protocol._closed_future, 1.0)
+    await asyncio.wait_for(closed.wait(), 1.0)

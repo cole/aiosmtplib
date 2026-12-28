@@ -6,8 +6,8 @@ import asyncio
 import collections
 import re
 import ssl
-from typing import Any, cast
 from collections.abc import Callable
+from typing import cast
 
 from .errors import (
     SMTPConnectError,
@@ -135,9 +135,6 @@ class FlowControlMixin(asyncio.Protocol):
         finally:
             self._drain_waiters.remove(waiter)
 
-    def _get_close_waiter(self, stream: asyncio.StreamWriter) -> "asyncio.Future[None]":
-        raise NotImplementedError
-
 
 class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
     def __init__(
@@ -159,12 +156,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
 
         self.transport: asyncio.BaseTransport | None = None
         self._command_lock: asyncio.Lock | None = None
-        self._closed_future: asyncio.Future[None] = self._loop.create_future()
         self._quit_sent = False
         self._connection_lost_callback = connection_lost_callback
-
-    def _get_close_waiter(self, stream: asyncio.StreamWriter) -> "asyncio.Future[None]":
-        return self._closed_future
 
     @property
     def is_connected(self) -> bool:
@@ -197,14 +190,6 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
                 if exc:
                     smtp_exc.__cause__ = exc
                 self._set_response_exception(self._response_waiter, smtp_exc)
-
-        # Resolve the close waiter handed out by _get_close_waiter, so that
-        # asyncio.StreamWriter.wait_closed() returns once the connection is gone.
-        if not self._closed_future.done():
-            if exc is None:
-                self._closed_future.set_result(None)
-            else:
-                self._set_response_exception(self._closed_future, exc)
 
         self.transport = None
         self._command_lock = None
@@ -281,7 +266,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         return False
 
     def _set_response_exception(
-        self, waiter: "asyncio.Future[Any]", exc: BaseException
+        self, waiter: "asyncio.Future[SMTPResponse]", exc: BaseException
     ) -> None:
         """
         Set an exception on a waiter future and mark it as retrieved.
