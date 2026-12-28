@@ -63,13 +63,6 @@ jobs:
       - checkout
       - run: uv tool run --from poethepoet poe typecheck
 
-  security:
-    executor:
-      name: cpython_executor
-    steps:
-      - checkout
-      - run: uv tool run --from poethepoet poe security
-
   docs:
     executor:
       name: cpython_executor
@@ -300,7 +293,5 @@ workflows:
   lint:
     jobs:
       - typecheck:
-          <<: *base-job
-      - security:
           <<: *base-job
 # VS Code Extension Version: 1.5.1

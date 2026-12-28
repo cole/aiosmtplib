@@ -373,7 +373,7 @@ def smtpd_auth_callback(
 @pytest.fixture(scope="function")
 def socket_path() -> Generator[Path]:
     # tmp_path can be too long for AF_UNIX on macOS
-    with tempfile.TemporaryDirectory(prefix="aiosmtplib-", dir="/tmp") as tmp_dir:  # nosec
+    with tempfile.TemporaryDirectory(prefix="aiosmtplib-", dir="/tmp") as tmp_dir:
         yield Path(tmp_dir) / "smtpd.sock"
 
 

@@ -54,12 +54,12 @@ async def test_socket_and_port_raises() -> None:
 
 async def test_socket_and_socket_path_raises() -> None:
     with pytest.raises(ValueError):
-        SMTP(socket_path="/tmp/test", sock=socket.socket(socket.AF_INET))  # nosec
+        SMTP(socket_path="/tmp/test", sock=socket.socket(socket.AF_INET))
 
 
 async def test_tls_socket_with_no_hostname_raises() -> None:
     with pytest.raises(ValueError):
-        SMTP(hostname=None, sock=socket.socket(socket.AF_INET), use_tls=True)  # nosec
+        SMTP(hostname=None, sock=socket.socket(socket.AF_INET), use_tls=True)
 
 
 @pytest.mark.parametrize("socket_path", ("/tmp/test", "", b""))
@@ -67,13 +67,13 @@ async def test_tls_socket_path_with_no_hostname_raises(
     socket_path: str | bytes,
 ) -> None:
     with pytest.raises(ValueError):
-        SMTP(hostname=None, socket_path=socket_path, use_tls=True)  # nosec
+        SMTP(hostname=None, socket_path=socket_path, use_tls=True)
 
 
 @pytest.mark.parametrize("socket_path", ("/tmp/test", "", b""))
 async def test_port_and_socket_path_raises(socket_path: str | bytes) -> None:
     with pytest.raises(ValueError):
-        SMTP(port=1, socket_path=socket_path)  # nosec
+        SMTP(port=1, socket_path=socket_path)
 
 
 async def test_config_via_connect_kwargs(

@@ -2,10 +2,10 @@ from aiosmtplib.api import send_sync
 from aiosmtplib.smtp import SMTP_PORT
 
 
-raw_hostname = input("SMTP server hostname [localhost]: ")  # nosec
-raw_port = input(f"SMTP server port [{SMTP_PORT}]: ")  # nosec
-raw_sender = input("From: ")  # nosec
-raw_recipients = input("To: ")  # nosec
+raw_hostname = input("SMTP server hostname [localhost]: ")
+raw_port = input(f"SMTP server port [{SMTP_PORT}]: ")
+raw_sender = input("From: ")
+raw_recipients = input("To: ")
 
 hostname = raw_hostname or "localhost"
 port = int(raw_port) if raw_port else SMTP_PORT
@@ -15,7 +15,7 @@ lines: list[str] = []
 print("Enter message, end with ^D:")
 while True:
     try:
-        lines.append(input())  # nosec
+        lines.append(input())
     except EOFError:
         break
 

@@ -45,7 +45,6 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
 lint = { cmd = "uvx ruff check src tests", help = "Lint with ruff" }
 format = { cmd = "uvx ruff format src tests", help = "Format with ruff" }
 format-check = { cmd = "uvx ruff format --check src tests", help = "Check formatting (no writes)" }
-security = { cmd = "uvx bandit -n 10 -x tests -r src/aiosmtplib", help = "Scan for security issues with bandit" }
 test = { cmd = "pytest", help = "Run the test suite" }
 coverage-report = { cmd = "uvx coverage report --fail-under=100", help = "Report coverage (fails under 100%)" }
 docs = { cmd = "uv run --with-requirements docs/requirements.txt --with . python -m sphinx -nWT -b html docs docs/build/html", help = "Build the HTML docs" }
@@ -76,9 +75,9 @@ default_item_type = "cmd"
 sequence = ["uvx check-wheel-contents dist", "uvx twine check --strict dist/*.whl dist/*.tar.gz"]
 
 [tool.poe.tasks.check]
-help = "Run all lint/type/security/test checks"
+help = "Run all lint/type/test checks"
 default_item_type = "ref"
-sequence = ["lint", "format-check", "typecheck", "security", "test"]
+sequence = ["lint", "format-check", "typecheck", "test"]
 
 [tool.pytest.ini_options]
 pythonpath = "src"
@@ -104,12 +103,15 @@ target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]
-# Enable flake8-bugbear (`B`) rules.
-select = ["E", "F", "B", "UP045", "UP007"]
+# Enable flake8-bugbear (`B`) and flake8-bandit (`S`) rules.
+select = ["E", "F", "B", "S", "UP045", "UP007"]
 # Never enforce `E501` (line length violations).
 ignore = ["E501"]
 # Avoid trying to fix flake8-bugbear (`B`) violations.
 unfixable = ["B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
 
 [tool.coverage]
 
