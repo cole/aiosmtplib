@@ -32,7 +32,7 @@ Changelog = "https://github.com/cole/aiosmtplib/blob/main/CHANGELOG.rst"
 GitHub = "https://github.com/cole/aiosmtplib"
 
 [project.optional-dependencies]
-uvloop = ["uvloop>=0.18"]
+uvloop = ["uvloop>=0.18; sys_platform != 'win32'"]
 
 [tool.hatch.version]
 path = "src/aiosmtplib/__init__.py"
