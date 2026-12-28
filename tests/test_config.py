@@ -10,6 +10,8 @@ import pytest
 
 from aiosmtplib import SMTP, SMTPConnectError, SMTPConnectTimeoutError
 
+from .conftest import CertPaths
+
 
 async def test_tls_context_and_cert_raises(client_tls_context: ssl.SSLContext) -> None:
     with pytest.raises(ValueError):
@@ -293,9 +295,7 @@ async def test_connect_tls_context_option_takes_precedence(
 async def test_starttls_certificate_options_take_precedence(
     hostname: str,
     smtpd_server_port: int,
-    ca_cert_path: str,
-    valid_cert_path: str,
-    valid_key_path: str,
+    cert_paths: CertPaths,
 ) -> None:
     client = SMTP(
         hostname=hostname,
@@ -315,15 +315,15 @@ async def test_starttls_certificate_options_take_precedence(
     )
 
     await client.starttls(
-        client_cert=valid_cert_path,
-        client_key=valid_key_path,
-        cert_bundle=ca_cert_path,
+        client_cert=cert_paths.valid_cert,
+        client_key=cert_paths.valid_key,
+        cert_bundle=cert_paths.ca,
         validate_certs=True,
     )
 
-    assert client.client_cert == valid_cert_path
-    assert client.client_key == valid_key_path
-    assert client.cert_bundle == ca_cert_path
+    assert client.client_cert == cert_paths.valid_cert
+    assert client.client_key == cert_paths.valid_key
+    assert client.cert_bundle == cert_paths.ca
     assert client.validate_certs is True
 
     await client.quit()

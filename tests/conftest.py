@@ -13,7 +13,7 @@ import sys
 import tempfile
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import pytest_asyncio
@@ -213,57 +213,37 @@ def server_tls_context(
     return tls_context
 
 
-@pytest.fixture(scope="session")
-def ca_cert_path(
-    tmp_path_factory: pytest.TempPathFactory, cert_authority: trustme.CA
-) -> str:
-    tmp_path = tmp_path_factory.mktemp("cacert")
+class CertPaths(NamedTuple):
+    ca: str
+    valid_cert: str
+    valid_key: str
+    invalid_cert: str
+    invalid_key: str
 
+
+@pytest.fixture(scope="session")
+def cert_paths(
+    tmp_path_factory: pytest.TempPathFactory,
+    cert_authority: trustme.CA,
+    valid_client_cert: trustme.LeafCert,
+    unknown_client_cert: trustme.LeafCert,
+) -> CertPaths:
+    tmp_path = tmp_path_factory.mktemp("certs")
     cert_authority.cert_pem.write_to_path(tmp_path / "ca.pem")
-
-    return str(tmp_path / "ca.pem")
-
-
-@pytest.fixture(scope="session")
-def valid_cert_path(
-    tmp_path_factory: pytest.TempPathFactory, valid_client_cert: trustme.LeafCert
-) -> str:
-    tmp_path = tmp_path_factory.mktemp("cert-valid-pem")
     for pem in valid_client_cert.cert_chain_pems:
         pem.write_to_path(tmp_path / "valid.pem", append=True)
-
-    return str(tmp_path / "valid.pem")
-
-
-@pytest.fixture(scope="session")
-def valid_key_path(
-    tmp_path_factory: pytest.TempPathFactory, valid_client_cert: trustme.LeafCert
-) -> str:
-    tmp_path = tmp_path_factory.mktemp("cert-valid-key")
-
     valid_client_cert.private_key_pem.write_to_path(tmp_path / "valid.key")
-
-    return str(tmp_path / "valid.key")
-
-
-@pytest.fixture(scope="session")
-def invalid_cert_path(
-    tmp_path_factory: pytest.TempPathFactory, unknown_client_cert: trustme.LeafCert
-) -> str:
-    tmp_path = tmp_path_factory.mktemp("cert-invalid-pem")
     for pem in unknown_client_cert.cert_chain_pems:
         pem.write_to_path(tmp_path / "invalid.pem", append=True)
-
-    return str(tmp_path / "invalid.pem")
-
-
-@pytest.fixture(scope="session")
-def invalid_key_path(
-    tmp_path_factory: pytest.TempPathFactory, unknown_client_cert: trustme.LeafCert
-) -> str:
-    tmp_path = tmp_path_factory.mktemp("cert-invalid-key")
     unknown_client_cert.private_key_pem.write_to_path(tmp_path / "invalid.key")
-    return str(tmp_path / "invalid.key")
+
+    return CertPaths(
+        ca=str(tmp_path / "ca.pem"),
+        valid_cert=str(tmp_path / "valid.pem"),
+        valid_key=str(tmp_path / "valid.key"),
+        invalid_cert=str(tmp_path / "invalid.pem"),
+        invalid_key=str(tmp_path / "invalid.key"),
+    )
 
 
 @pytest.fixture(scope="session")

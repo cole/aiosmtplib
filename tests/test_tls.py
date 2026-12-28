@@ -20,6 +20,7 @@ from aiosmtplib import (
     SMTPStatus,
 )
 
+from .conftest import CertPaths
 from .smtpd import ehlo_reply, reply
 
 
@@ -202,32 +203,29 @@ async def test_starttls_invalid_responses(smtp_client: SMTP) -> None:
 async def test_starttls_with_client_cert(
     hostname: str,
     smtpd_server_port: int,
-    ca_cert_path: str,
-    valid_cert_path: str,
-    valid_key_path: str,
+    cert_paths: CertPaths,
 ) -> None:
     smtp_client = SMTP(
         hostname=hostname, port=smtpd_server_port, start_tls=False, timeout=1.0
     )
     async with smtp_client:
         response = await smtp_client.starttls(
-            client_cert=valid_cert_path,
-            client_key=valid_key_path,
-            cert_bundle=ca_cert_path,
+            client_cert=cert_paths.valid_cert,
+            client_key=cert_paths.valid_key,
+            cert_bundle=cert_paths.ca,
         )
 
         assert response.code == SMTPStatus.ready
-        assert smtp_client.client_cert == valid_cert_path
-        assert smtp_client.client_key == valid_key_path
-        assert smtp_client.cert_bundle == ca_cert_path
+        assert smtp_client.client_cert == cert_paths.valid_cert
+        assert smtp_client.client_key == cert_paths.valid_key
+        assert smtp_client.cert_bundle == cert_paths.ca
 
 
 @pytest.mark.smtpd_options(tls=False)
 async def test_starttls_with_invalid_client_cert(
     hostname: str,
     smtpd_server_port: int,
-    invalid_cert_path: str,
-    invalid_key_path: str,
+    cert_paths: CertPaths,
 ) -> None:
     smtp_client = SMTP(
         hostname=hostname, port=smtpd_server_port, start_tls=False, timeout=1.0
@@ -235,9 +233,9 @@ async def test_starttls_with_invalid_client_cert(
     async with smtp_client:
         with pytest.raises(SMTPConnectError):
             await smtp_client.starttls(
-                client_cert=invalid_cert_path,
-                client_key=invalid_key_path,
-                cert_bundle=invalid_cert_path,
+                client_cert=cert_paths.invalid_cert,
+                client_key=cert_paths.invalid_key,
+                cert_bundle=cert_paths.invalid_cert,
             )
 
 
@@ -245,25 +243,24 @@ async def test_starttls_with_invalid_client_cert(
 async def test_starttls_with_invalid_client_cert_no_validate(
     hostname: str,
     smtpd_server_port: int,
-    invalid_cert_path: str,
-    invalid_key_path: str,
+    cert_paths: CertPaths,
 ) -> None:
     smtp_client = SMTP(
         hostname=hostname, port=smtpd_server_port, start_tls=False, timeout=1.0
     )
     async with smtp_client:
         response = await smtp_client.starttls(
-            client_cert=invalid_cert_path,
-            client_key=invalid_key_path,
-            cert_bundle=invalid_cert_path,
+            client_cert=cert_paths.invalid_cert,
+            client_key=cert_paths.invalid_key,
+            cert_bundle=cert_paths.invalid_cert,
             validate_certs=False,
             timeout=1.0,
         )
 
         assert response.code == SMTPStatus.ready
-        assert smtp_client.client_cert == invalid_cert_path
-        assert smtp_client.client_key == invalid_key_path
-        assert smtp_client.cert_bundle == invalid_cert_path
+        assert smtp_client.client_cert == cert_paths.invalid_cert
+        assert smtp_client.client_key == cert_paths.invalid_key
+        assert smtp_client.cert_bundle == cert_paths.invalid_cert
 
 
 @pytest.mark.smtpd_options(tls=False)
@@ -379,18 +376,16 @@ async def test_tls_connection_with_existing_sslcontext(
 async def test_tls_connection_with_client_cert(
     hostname: str,
     smtpd_server_port: int,
-    ca_cert_path: str,
-    valid_cert_path: str,
-    valid_key_path: str,
+    cert_paths: CertPaths,
 ) -> None:
     smtp_client = SMTP(
         hostname=hostname, port=smtpd_server_port, use_tls=True, timeout=1.0
     )
     await smtp_client.connect(
         hostname=hostname,
-        client_cert=valid_cert_path,
-        client_key=valid_key_path,
-        cert_bundle=ca_cert_path,
+        client_cert=cert_paths.valid_cert,
+        client_key=cert_paths.valid_key,
+        cert_bundle=cert_paths.ca,
     )
     assert smtp_client.is_connected
 
