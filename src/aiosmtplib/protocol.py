@@ -85,7 +85,7 @@ class FlowControlMixin(asyncio.Protocol):
 
     def __init__(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
         if loop is None:
-            self._loop = asyncio.get_event_loop()
+            self._loop = asyncio.get_running_loop()
         else:
             self._loop = loop
 
