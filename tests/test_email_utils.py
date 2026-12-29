@@ -673,3 +673,10 @@ def test_extract_recipients_encoded_header_without_addresses() -> None:
     message["To"] = Header("undisclosed-recipients:;", "utf-8")
 
     assert extract_recipients(message) == []
+
+
+def test_extract_recipients_multipart_header_without_addresses() -> None:
+    message = Message()
+    message["To"] = _make_header(("Undisclösed", "utf-8"), (":;", "us-ascii"))
+
+    assert extract_recipients(message) == []

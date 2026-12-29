@@ -111,6 +111,9 @@ Changelog
   (with no running event loop) while the client's event loop is still running
 - Bugfix: passing ``client_key`` together with ``tls_context`` now raises
   ``ValueError``, matching ``client_cert``
+- Bugfix: ``send_message`` and ``send`` now accept empty address groups (e.g.
+  ``Undisclösed:;``) in multi-part ``email.header.Header`` objects, matching
+  single-part headers
 
 
 5.1.5

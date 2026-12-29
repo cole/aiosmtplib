@@ -156,6 +156,8 @@ def _extract_header_addresses(header: email.header.Header, /) -> list[str]:
         else ENCODED_TEXT_PLACEHOLDER
         for part, charset in encoded_parts
     )
+    if NO_ADDRESSES_REGEX.fullmatch(header_text):
+        return []
     addresses = [addr for _, addr in email.utils.getaddresses([header_text])]
     for address in addresses:
         if not address or ENCODED_TEXT_PLACEHOLDER in address:
