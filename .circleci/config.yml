@@ -164,6 +164,8 @@ jobs:
       - checkout
       - attach_workspace:
           at: dist
+      # PyPy base images ship an older pip without PEP 735 --group support.
+      - run: python -m pip install "pip>=25.1"
       - run: python -m pip install --group test
       - run: python -m pip install dist/*.whl
       - run: |
