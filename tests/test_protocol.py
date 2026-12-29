@@ -495,6 +495,49 @@ async def test_protocol_eof_received_after_quit_resolves_waiter(
     assert waiter.result().code == 221
 
 
+async def test_protocol_quit_flag_reset_after_response(
+    driver: ProtocolDriver,
+) -> None:
+    driver.feed(b"220 hi\r\n")
+    await driver.protocol.read_response(timeout=1.0)
+
+    quit_task = asyncio.create_task(
+        driver.protocol.execute_command(b"QUIT", timeout=1.0)
+    )
+    await driver.wait_for_writes(1)
+    driver.feed(b"500 QUIT refused\r\n")
+    response = await quit_task
+    assert response.code == 500
+    assert not driver.protocol._quit_sent
+
+    noop_task = asyncio.create_task(
+        driver.protocol.execute_command(b"NOOP", timeout=1.0)
+    )
+    await driver.wait_for_writes(2)
+    driver.protocol.connection_lost(ConnectionResetError("boom"))
+
+    with pytest.raises(SMTPServerDisconnected):
+        await noop_task
+
+
+@pytest.mark.parametrize("command", (b"quit", b"Quit"))
+async def test_protocol_lowercase_quit_resolves_on_eof(
+    driver: ProtocolDriver, command: bytes
+) -> None:
+    driver.feed(b"220 hi\r\n")
+    await driver.protocol.read_response(timeout=1.0)
+
+    quit_task = asyncio.create_task(
+        driver.protocol.execute_command(command, timeout=1.0)
+    )
+    await driver.wait_for_writes(1)
+    driver.protocol.eof_received()
+
+    response = await quit_task
+    assert response.code == 221
+    assert not driver.protocol._quit_sent
+
+
 async def test_protocol_connection_lost_without_quit_raises(
     driver: ProtocolDriver,
 ) -> None:

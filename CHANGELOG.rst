@@ -99,6 +99,9 @@ Changelog
   instead of sending a trailing space on the ``AUTH LOGIN`` command
 - Bugfix: ``connect`` now cleans up client state and releases the connect lock if
   the connection drops before the greeting completes
+- Bugfix: ``SMTPProtocol`` now resets its ``QUIT`` state after a command completes
+  and matches ``QUIT`` case-insensitively, so a disconnect after a rejected ``QUIT``
+  still raises ``SMTPServerDisconnected`` and lowercase ``quit`` resolves on EOF
 
 
 5.1.5

@@ -419,12 +419,12 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             # Mark a reply as expected before sending, so data arriving after
             # the write can never be mistaken for unsolicited data.
             self._response_pending = True
-            self.write(command)
-
-            if command == b"QUIT\r\n":
-                self._quit_sent = True
-
-            response = await self._read_response_or_abort(timeout=timeout)
+            self._quit_sent = command.upper() == b"QUIT\r\n"
+            try:
+                self.write(command)
+                response = await self._read_response_or_abort(timeout=timeout)
+            finally:
+                self._quit_sent = False
 
         return response
 
