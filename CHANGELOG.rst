@@ -102,6 +102,8 @@ Changelog
 - Bugfix: ``SMTPProtocol`` now resets its ``QUIT`` state after a command completes
   and matches ``QUIT`` case-insensitively, so a disconnect after a rejected ``QUIT``
   still raises ``SMTPServerDisconnected`` and lowercase ``quit`` resolves on EOF
+- Bugfix: ``auth_login`` with an empty username now always sends the username
+  response to the first ``334`` challenge, regardless of prompt wording
 
 
 5.1.5

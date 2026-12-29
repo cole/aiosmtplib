@@ -319,10 +319,19 @@ async def test_auth_login_username_prompt(mock_auth: DummySMTPAuth) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "prompt",
+    (
+        USERNAME_PROMPT,
+        SMTPResponse(SMTPStatus.auth_continue, "VXNlcjo="),  # "User:"
+        EMPTY_CHALLENGE,
+    ),
+    ids=("username", "user", "empty"),
+)
 async def test_auth_login_empty_username_omits_initial_response(
-    mock_auth: DummySMTPAuth,
+    mock_auth: DummySMTPAuth, prompt: SMTPResponse
 ) -> None:
-    mock_auth.responses.extend([USERNAME_PROMPT, PASSWORD_PROMPT, SUCCESS_RESPONSE])
+    mock_auth.responses.extend([prompt, PASSWORD_PROMPT, SUCCESS_RESPONSE])
     await mock_auth.auth_login("", "password")
 
     _, encoded_password = auth_login_encode("", "password")

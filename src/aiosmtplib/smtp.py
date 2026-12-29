@@ -1423,7 +1423,9 @@ class SMTP:
                 initial_response.code, initial_response.message
             )
 
-        if auth_login_is_username_prompt(initial_response.message):
+        if not encoded_username or auth_login_is_username_prompt(
+            initial_response.message
+        ):
             response = await self.execute_command(encoded_username, timeout=timeout)
             if response.code != SMTPStatus.auth_continue:
                 raise SMTPAuthenticationError(response.code, response.message)
