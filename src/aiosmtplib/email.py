@@ -188,7 +188,9 @@ def extract_addresses(
         )
         for address in header_addresses:
             if isinstance(address, email.headerregistry.Address):
-                addresses.append(address.addr_spec)
+                # Messages parsed from bytes hold raw UTF-8 as surrogate escapes
+                addr_spec = address.addr_spec.encode("utf-8", "surrogateescape")
+                addresses.append(addr_spec.decode("utf-8", "surrogateescape"))
             else:
                 addresses.append(parse_address(address))
     elif isinstance(header, email.header.Header):

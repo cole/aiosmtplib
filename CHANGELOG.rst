@@ -114,6 +114,8 @@ Changelog
 - Bugfix: ``send_message`` and ``send`` now accept empty address groups (e.g.
   ``Undisclösed:;``) in multi-part ``email.header.Header`` objects, matching
   single-part headers
+- Bugfix: ``send_message`` and ``send`` no longer raise ``UnicodeEncodeError`` for an
+  ``EmailMessage`` parsed from bytes with a raw UTF-8 sender or recipient address
 
 
 5.1.5
