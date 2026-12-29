@@ -75,6 +75,12 @@ class RecordingHandler(MessageHandler):
 
 class TestSMTPD(SMTPD):
     transport: asyncio.BaseTransport | None  # type: ignore
+    _closed: asyncio.Future[None]
+
+    def connection_lost(self, error: Exception | None) -> None:
+        super().connection_lost(error)
+        if self._closed.done() and not self._closed.cancelled():
+            self._closed.exception()
 
     def _getaddr(self, arg: str) -> tuple[str | None, str | None]:
         """

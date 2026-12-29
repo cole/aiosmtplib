@@ -311,32 +311,27 @@ async def test_protocol_data_received_called_twice(
     assert response.message == "Hi"
 
 
-@pytest.mark.skip_if_uvloop(reason="flaky on uvloop")
+@pytest.mark.parametrize(
+    "trigger",
+    ["connection_lost", "eof_received", "malformed_response"],
+)
 async def test_protocol_exception_cleanup_warning(
+    trigger: str,
     caplog: pytest.LogCaptureFixture,
     debug_event_loop: asyncio.AbstractEventLoop,
-    connect_protocol: ConnectProtocol,
 ) -> None:
-    async def client_connected(
-        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-    ) -> None:
-        await reader.read(1000)
-        writer.write(b"220 Hi\r\n")
-        await writer.drain()
+    gc.collect()
+    caplog.clear()
 
-        await reader.read(1000)
-        writer.write(b"221 Bye\r\n")
-        await writer.drain()
+    driver = ProtocolDriver()
+    if trigger == "connection_lost":
+        driver.protocol.connection_lost(ConnectionResetError("Connection reset"))
+    elif trigger == "eof_received":
+        driver.protocol.eof_received()
+    else:
+        driver.feed(b"INVALID\r\n")
 
-        writer.transport.close()
-
-    protocol = await connect_protocol(client_connected)
-
-    await protocol.execute_command(b"HELO", timeout=1.0)
-    await protocol.execute_command(b"QUIT", timeout=1.0)
-
-    del protocol
-    # Force garbage collection
+    del driver
     gc.collect()
 
     assert "Future exception was never retrieved" not in caplog.text

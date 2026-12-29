@@ -110,7 +110,6 @@ markers = [
     "smtpd_options",
     "smtpd_mocks",
     "smtp_client_options",
-    "skip_if_uvloop",
 ]
 
 [tool.ruff]

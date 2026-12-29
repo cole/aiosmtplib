@@ -62,16 +62,6 @@ def pytest_addoption(parser: Any) -> None:
     )
 
 
-def pytest_collection_modifyitems(
-    config: pytest.Config, items: list[pytest.Item]
-) -> None:
-    if config.getoption("event_loop_type") == "uvloop":
-        for item in items:
-            if "skip_if_uvloop" in item.keywords:
-                marker = pytest.mark.skip(reason="skipped on uvloop")
-                item.add_marker(marker)
-
-
 @pytest_asyncio.fixture
 async def debug_event_loop() -> AsyncGenerator[asyncio.AbstractEventLoop]:
     event_loop = asyncio.get_running_loop()
@@ -367,10 +357,13 @@ def _marker_kwargs(request: pytest.FixtureRequest, name: str) -> dict[str, Any]:
 
 async def _close_server(server: asyncio.AbstractServer) -> None:
     server.close()
+    if hasattr(server, "close_clients"):
+        server.close_clients()
     try:
         await asyncio.wait_for(server.wait_closed(), 0.1)
     except (TimeoutError, RuntimeError):
-        pass
+        if hasattr(server, "abort_clients"):
+            server.abort_clients()
 
 
 @pytest.fixture(scope="function")
@@ -491,26 +484,46 @@ async def connect_protocol(
 ) -> AsyncGenerator[ConnectProtocol]:
     """
     Start a throwaway stream server driven by the given callback and connect a
-    raw SMTPProtocol to it. Servers are closed on teardown.
+    raw SMTPProtocol to it. Servers and streams are closed on teardown.
     """
     servers: list[asyncio.AbstractServer] = []
+    transports: list[asyncio.BaseTransport] = []
+    writers: list[asyncio.StreamWriter] = []
 
     async def _connect(client_connected: ClientConnectedCallback) -> SMTPProtocol:
+        async def _handler(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        ) -> None:
+            writers.append(writer)
+            try:
+                await client_connected(reader, writer)
+            except OSError:
+                pass
+
         server = await asyncio.start_server(
-            client_connected, host=bind_address, port=0, family=socket.AF_INET
+            _handler, host=bind_address, port=0, family=socket.AF_INET
         )
         servers.append(server)
         port = server.sockets[0].getsockname()[1]
 
         event_loop = asyncio.get_running_loop()
-        _, protocol = await asyncio.wait_for(
+        transport, protocol = await asyncio.wait_for(
             event_loop.create_connection(SMTPProtocol, host=hostname, port=port),
             timeout=1.0,
         )
+        transports.append(transport)
         return protocol
 
     yield _connect
 
+    for transport in transports:
+        transport.close()
+    for writer in writers:
+        writer.close()
+        try:
+            await asyncio.wait_for(writer.wait_closed(), 0.1)
+        except (OSError, TimeoutError):
+            pass
     for server in servers:
         await _close_server(server)
 
