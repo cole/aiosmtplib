@@ -6,6 +6,7 @@ import copy
 import email.generator
 import email.header
 import email.message
+import email.policy
 from typing import Any
 
 import pytest
@@ -492,6 +493,42 @@ async def test_send_message_without_sender(
     async with smtp_client:
         with pytest.raises(ValueError):
             await smtp_client.send_message(message)
+
+
+@pytest.mark.smtpd_options(smtputf8=True)
+async def test_send_message_smtputf8_from_bytes(
+    smtp_client: SMTP,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+) -> None:
+    message = email.message_from_bytes(
+        "From: alice@example.com\r\nTo: José <josé@example.com>\r\n\r\nHi\r\n".encode(),
+        policy=email.policy.SMTPUTF8,
+    )
+
+    async with smtp_client:
+        errors, _ = await smtp_client.send_message(message)
+
+    assert not errors
+    assert "SMTPUTF8" in received_commands[1][1][1]
+    assert received_commands[2][1][0] == "josé@example.com"
+
+
+@pytest.mark.smtpd_options(smtputf8=True)
+async def test_send_message_from_bytes_invalid_utf8_reply_to(
+    smtp_client: SMTP,
+    received_commands: list[tuple[str, tuple[Any, ...]]],
+) -> None:
+    message = email.message_from_bytes(
+        b"From: alice@example.com\r\nTo: bob@example.com\r\n"
+        b"Reply-To: jos\xe9@example.com\r\n\r\nHi\r\n",
+        policy=email.policy.SMTPUTF8,
+    )
+
+    async with smtp_client:
+        errors, _ = await smtp_client.send_message(message)
+
+    assert not errors
+    assert received_commands[2][1][0] == "bob@example.com"
 
 
 @pytest.mark.parametrize(
