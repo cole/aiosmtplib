@@ -380,7 +380,12 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         """
         try:
             return await self.read_response(timeout=timeout)
-        except (SMTPReadTimeoutError, asyncio.CancelledError):
+        except SMTPReadTimeoutError:
+            self._abort()
+            raise
+        except Exception:
+            raise
+        except BaseException:
             self._abort()
             raise
 
@@ -397,7 +402,7 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             raise SMTPTimeoutError("Timed out while sending message data") from exc
         except OSError as exc:
             raise SMTPServerDisconnected("Connection lost") from exc
-        except asyncio.CancelledError:
+        except BaseException:
             self._abort()
             raise
 

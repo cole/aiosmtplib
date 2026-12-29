@@ -520,7 +520,7 @@ class SMTP:
             )
             await self._maybe_start_tls_on_connect(timeout)
             await self._maybe_login_on_connect(timeout)
-        except (Exception, asyncio.CancelledError):
+        except BaseException:
             self.close()  # Reset to disconnected and release the lock
             raise
 
@@ -675,9 +675,9 @@ class SMTP:
             # mispairing that response with a later command.
             self.close()
             raise
-        except (SMTPResponseException, asyncio.CancelledError):
+        except BaseException:
             # The protocol closes its transport on a malformed reply or if
-            # cancelled mid-command
+            # interrupted mid-command
             if not self.is_connected:
                 self.close()
             raise
@@ -1038,7 +1038,7 @@ class SMTP:
         except (SMTPServerDisconnected, SMTPTimeoutError):
             self.close()
             raise
-        except (SMTPResponseException, asyncio.CancelledError) as exc:
+        except BaseException as exc:
             unavailable = (
                 isinstance(exc, SMTPResponseException)
                 and exc.code == SMTPStatus.domain_unavailable
@@ -1195,7 +1195,7 @@ class SMTP:
         except (SMTPConnectError, SMTPServerDisconnected, SMTPTimeoutError):
             self.close()
             raise
-        except (SMTPResponseException, asyncio.CancelledError) as exc:
+        except BaseException as exc:
             unavailable = (
                 isinstance(exc, SMTPResponseException)
                 and exc.code == SMTPStatus.domain_unavailable
@@ -1613,9 +1613,9 @@ class SMTP:
                     # a bad status, don't raise that as it's confusing
                     pass
                 raise exc
-            except asyncio.CancelledError:
+            except BaseException:
                 # The envelope may be half-open on the server, and a RSET round
-                # trip after a cancellation could block or be cancelled again,
+                # trip after an interruption could block or be interrupted again,
                 # so drop the connection instead.
                 self.close()
                 raise

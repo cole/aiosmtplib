@@ -104,6 +104,9 @@ Changelog
   still raises ``SMTPServerDisconnected`` and lowercase ``quit`` resolves on EOF
 - Bugfix: ``auth_login`` with an empty username now always sends the username
   response to the first ``334`` challenge, regardless of prompt wording
+- Bugfix: ``connect``, ``sendmail``, and in-flight protocol reads/writes now clean
+  up locks and abort/close the transport on any ``BaseException`` (such as
+  ``KeyboardInterrupt`` or ``SystemExit``), not only ``asyncio.CancelledError``
 
 
 5.1.5

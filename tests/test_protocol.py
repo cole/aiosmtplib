@@ -1105,6 +1105,42 @@ async def test_protocol_response_timeout_aborts_transport(
     assert driver.transport.aborted
 
 
+async def test_protocol_read_response_base_exception_aborts_transport(
+    driver: ProtocolDriver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def interrupted_read(timeout: float | None = None) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(driver.protocol, "read_response", interrupted_read)
+
+    with pytest.raises(KeyboardInterrupt):
+        await driver.protocol.execute_command(b"NOOP", timeout=1.0)
+
+    assert driver.transport.aborted
+
+
+async def test_protocol_drain_base_exception_aborts_transport(
+    driver: ProtocolDriver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def interrupted_drain(timeout: float | None = None) -> None:
+        raise KeyboardInterrupt
+
+    orig_write = driver.transport.write
+
+    def feed_start_input(data: bytes) -> None:
+        orig_write(data)
+        if data == b"DATA\r\n":
+            driver.feed(b"354 go\r\n")
+
+    monkeypatch.setattr(driver.transport, "write", feed_start_input)
+    monkeypatch.setattr(driver.protocol, "_drain_helper", interrupted_drain)
+
+    with pytest.raises(KeyboardInterrupt):
+        await driver.protocol.execute_data_command(b"hello", timeout=1.0)
+
+    assert driver.transport.aborted
+
+
 async def test_protocol_incremental_multiline_response(
     driver: ProtocolDriver,
 ) -> None:

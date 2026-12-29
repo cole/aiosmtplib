@@ -76,24 +76,55 @@ async def test_cancel_while_waiting_for_command_lock_keeps_connection(
     assert response.code == SMTPStatus.completed
 
 
+@pytest.mark.parametrize(
+    "exc_class", (asyncio.CancelledError, KeyboardInterrupt, SystemExit)
+)
 async def test_sendmail_cancelled_between_commands_closes_connection(
     smtp_client: SMTP,
     monkeypatch: pytest.MonkeyPatch,
     received_commands: list[tuple[str, tuple[Any, ...]]],
+    exc_class: type[BaseException],
 ) -> None:
-    async def cancelled_rcpt(*args: Any, **kwargs: Any) -> None:
-        raise asyncio.CancelledError
+    async def interrupted_rcpt(*args: Any, **kwargs: Any) -> None:
+        raise exc_class
 
     await smtp_client.connect()
-    monkeypatch.setattr(smtp_client, "rcpt", cancelled_rcpt)
+    monkeypatch.setattr(smtp_client, "rcpt", interrupted_rcpt)
 
-    # Cancellation lands after MAIL FROM completes, leaving the envelope open
+    # Interruption lands after MAIL FROM completes, leaving the envelope open
     # on the server; close rather than spend a round trip on RSET.
-    with pytest.raises(asyncio.CancelledError):
+    with pytest.raises(exc_class):
         await smtp_client.sendmail("j@example.com", ["test@example.com"], "blah")
 
     assert received_commands[-1][0] == "MAIL"
     assert not smtp_client.is_connected
+
+
+@pytest.mark.parametrize("exc_class", (KeyboardInterrupt, SystemExit))
+async def test_connect_base_exception_releases_lock(
+    smtp_client: SMTP,
+    monkeypatch: pytest.MonkeyPatch,
+    exc_class: type[BaseException],
+) -> None:
+    async def interrupted_hostname() -> str:
+        raise exc_class
+
+    monkeypatch.setattr(
+        smtp_client, "_get_default_local_hostname", interrupted_hostname
+    )
+
+    with pytest.raises(exc_class):
+        await smtp_client.connect()
+
+    monkeypatch.undo()
+
+    assert not smtp_client.is_connected
+    assert smtp_client._connect_lock is not None
+    assert not smtp_client._connect_lock.locked()
+
+    await asyncio.wait_for(smtp_client.connect(), timeout=5.0)
+    assert smtp_client.is_connected
+    await smtp_client.quit()
 
 
 @pytest.mark.parametrize(
