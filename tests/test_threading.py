@@ -272,7 +272,28 @@ def test_client_moves_to_new_loop_after_contention(
     asyncio.run(contend())
 
 
+async def test_close_ignored_from_sync_thread_while_connected(
+    smtp_client: SMTP,
+) -> None:
+    async with smtp_client:
+        await asyncio.to_thread(smtp_client.close)
+
+        assert smtp_client.is_connected
+        response = await smtp_client.noop()
+        assert response.code == SMTPStatus.completed
+
+
 def test_close_without_running_event_loop(smtp_client_threaded: SMTP) -> None:
     smtp_client_threaded.close()
 
     assert not smtp_client_threaded.is_connected
+
+
+def test_close_after_event_loop_stopped(smtp_client_threaded: SMTP) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(smtp_client_threaded.connect())
+        smtp_client_threaded.close()
+        assert not smtp_client_threaded.is_connected
+    finally:
+        loop.close()

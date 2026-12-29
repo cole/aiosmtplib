@@ -107,6 +107,8 @@ Changelog
 - Bugfix: ``connect``, ``sendmail``, and in-flight protocol reads/writes now clean
   up locks and abort/close the transport on any ``BaseException`` (such as
   ``KeyboardInterrupt`` or ``SystemExit``), not only ``asyncio.CancelledError``
+- Bugfix: ``SMTP.close`` now does nothing when called from a synchronous thread
+  (with no running event loop) while the client's event loop is still running
 
 
 5.1.5

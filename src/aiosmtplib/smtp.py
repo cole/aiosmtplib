@@ -728,7 +728,11 @@ class SMTP:
             loop = None
 
         with self._loop_lock:
-            if loop is not None and self.loop is not loop:
+            if (
+                self.loop is not None
+                and self.loop is not loop
+                and (loop is not None or self.loop.is_running())
+            ):
                 return
 
             if self.transport is not None and not self.transport.is_closing():
