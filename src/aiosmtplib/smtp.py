@@ -348,7 +348,9 @@ class SMTP:
         if self._start_tls_on_connect and self.use_tls:
             raise ValueError("The start_tls and use_tls options are not compatible.")
 
-        if self.tls_context is not None and self.client_cert is not None:
+        if self.tls_context is not None and (
+            self.client_cert is not None or self.client_key is not None
+        ):
             raise ValueError(
                 "Either a TLS context or a certificate/key must be provided"
             )

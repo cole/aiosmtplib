@@ -109,6 +109,8 @@ Changelog
   ``KeyboardInterrupt`` or ``SystemExit``), not only ``asyncio.CancelledError``
 - Bugfix: ``SMTP.close`` now does nothing when called from a synchronous thread
   (with no running event loop) while the client's event loop is still running
+- Bugfix: passing ``client_key`` together with ``tls_context`` now raises
+  ``ValueError``, matching ``client_cert``
 
 
 5.1.5

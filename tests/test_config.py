@@ -13,9 +13,23 @@ from aiosmtplib import SMTP, SMTPConnectError, SMTPConnectTimeoutError
 from .conftest import CertPaths
 
 
-async def test_tls_context_and_cert_raises(client_tls_context: ssl.SSLContext) -> None:
+@pytest.mark.parametrize(
+    "client_cert, client_key",
+    (("foo.crt", None), (None, "foo.key")),
+    ids=("client_cert", "client_key"),
+)
+async def test_tls_context_and_cert_raises(
+    client_tls_context: ssl.SSLContext,
+    client_cert: str | None,
+    client_key: str | None,
+) -> None:
     with pytest.raises(ValueError):
-        SMTP(use_tls=True, client_cert="foo.crt", tls_context=client_tls_context)
+        SMTP(
+            use_tls=True,
+            client_cert=client_cert,
+            client_key=client_key,
+            tls_context=client_tls_context,
+        )
 
 
 async def test_tls_context_and_cert_to_connect_raises(
