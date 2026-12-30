@@ -21,6 +21,7 @@ Table of Contents
    timeouts
    proxies
    trio
+   testing
    reference
    bug-reporting
 
