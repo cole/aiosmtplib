@@ -1,10 +1,14 @@
 Changelog
 =========
 
-6.0.0 (unreleased)
-------------------
+6.0.0
+-----
 
-- Change: dropped support for Python 3.10
+- **BREAKING**: dropped support for Python 3.10
+- Feature: added ``send_sync``, a synchronous version of ``send``. Pass
+  ``loop_factory`` to use another event loop implementation, such as uvloop
+- Feature: if every method fails, the error raised by ``login`` has a note (see
+  ``BaseException.add_note``) for each earlier failure, shown in the traceback
 - Change: removed the ``docs`` extra. Use the ``docs`` dependency group instead
 - Security: extensions are no longer missed when the first line of the ``EHLO``
   response is blank. Previously the first extension was dropped; if that was
@@ -23,8 +27,6 @@ Changelog
   after an attempt fails, so that the next method isn't read as one
 - Bugfix: ``login`` falls back to other methods if MD5 is unavailable (e.g. in FIPS
   mode), instead of raising ``ValueError`` from CRAM-MD5
-- Feature: added ``send_sync``, a synchronous version of ``send``. Pass
-  ``loop_factory`` to use another event loop implementation, such as uvloop
 - Deprecation: ``SMTP.sendmail_sync`` and ``SMTP.send_message_sync`` are deprecated,
   and will be removed in 7.0. Use ``send_sync`` instead. Type checkers and editors
   will flag calls to them
@@ -36,8 +38,6 @@ Changelog
 - Bugfix: closing a client while other tasks are waiting to connect no longer raises
   ``RuntimeError`` on Python 3.16
 - CI: test on 3.16 alphas (standard and free-threaded)
-- Feature: if every method fails, the error raised by ``login`` has a note (see
-  ``BaseException.add_note``) for each earlier failure, shown in the traceback
 - Change: replaced ``aiosmtplib.typing.Default`` with an ``UNSET`` sentinel, for more
   readable signatures
 - Bugfix: ``send_message`` and ``send`` now use ``SMTPUTF8`` for an ``EmailMessage``
