@@ -45,3 +45,56 @@ argument to the :func:`send` coroutine or :py:class:`SMTP` class.
 
 
 .. _python-socks: https://pypi.org/project/python-socks/
+
+
+HAProxy PROXY Protocol
+~~~~~~~~~~~~~~~~~~~~~~
+
+If your SMTP server expects an `HAProxy PROXY protocol`_ header (for example,
+HAProxy itself, or Postfix with ``postscreen_upstream_proxy_protocol``), pass
+``proxy_protocol`` to :func:`send`, :func:`send_sync`, or :py:class:`SMTP`. The
+header is sent immediately on connect, before the TLS handshake (if any) and
+before any SMTP data.
+
+For version 2 (binary), pass a ``(source, destination)`` pair of
+``(address, port)`` tuples (or 4-tuple IPv6 socket addresses, such as
+``(peername, sockname)`` from :meth:`asyncio.BaseTransport.get_extra_info`):
+
+.. code-block:: python
+
+    import asyncio
+    import aiosmtplib
+
+    hello_message = """To: somebody@example.com
+        From: root@localhost
+        Subject: Hello World!
+
+        Sent via aiosmtplib
+    """
+
+    async def send_with_proxy_header(message):
+        await aiosmtplib.send(
+            message,
+            sender="root@localhost",
+            recipients=["somebody@example.com"],
+            hostname="203.0.113.5",
+            port=25,
+            proxy_protocol=(("192.0.2.1", 51234), ("203.0.113.5", 25)),
+        )
+
+    asyncio.run(send_with_proxy_header(hello_message))
+
+For version 1 (text) headers, ``LOCAL``/``UNKNOWN`` headers (omitting ``source``
+and ``destination`` for proxy-originated connections such as health checks), or
+version 2 Type-Length-Value (TLV) extensions, pass ``bytes`` encoded with
+:func:`aiosmtplib.proxy.encode_proxy_header_v1` or
+:func:`aiosmtplib.proxy.encode_proxy_header_v2`:
+
+.. code-block:: python
+
+    from aiosmtplib.proxy import encode_proxy_header_v1, encode_proxy_header_v2
+
+    v1_header = encode_proxy_header_v1(("192.0.2.1", 51234), ("203.0.113.5", 25))
+    local_header = encode_proxy_header_v2()
+
+.. _HAProxy PROXY protocol: https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt

@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 
 from .response import SMTPResponse
 from .smtp import DEFAULT_TIMEOUT, SMTP
-from .typing import SMTPTokenGenerator, SocketPathType
+from .typing import ProxyProtocolType, SMTPTokenGenerator, SocketPathType
 
 
 __all__ = ("send", "send_sync")
@@ -41,6 +41,7 @@ async def send(
     cert_bundle: str | None = None,
     socket_path: SocketPathType | None = None,
     sock: socket.socket | None = None,
+    proxy_protocol: ProxyProtocolType | None = None,
 ) -> tuple[dict[str, SMTPResponse], str]:
     """
     Send an email message. On await, connects to the SMTP server using the details
@@ -93,6 +94,12 @@ async def send(
     :keyword sock: An existing, connected socket object. Not compatible with `port`,
         or `socket_path`. Passing a socket object will transfer control of it to the
         asyncio connection, and it will be closed when the client disconnects.
+    :keyword proxy_protocol: HAProxy PROXY protocol header configuration. Pass a
+        ``(source, destination)`` tuple of ``(address, port)`` tuples to encode and
+        send a version 2 header, or pre-encoded header ``bytes`` as returned by
+        :func:`aiosmtplib.proxy.encode_proxy_header_v1` or
+        :func:`aiosmtplib.proxy.encode_proxy_header_v2`. Sent immediately on
+        connect, before the TLS handshake (if any) and before any SMTP data.
 
     :raises ValueError: required arguments missing or mutually exclusive options
         provided
@@ -112,6 +119,7 @@ async def send(
         cert_bundle=cert_bundle,
         socket_path=socket_path,
         sock=sock,
+        proxy_protocol=proxy_protocol,
         username=username,
         password=password,
         oauth_token_generator=oauth_token_generator,
@@ -167,6 +175,7 @@ def send_sync(
     cert_bundle: str | None = None,
     socket_path: SocketPathType | None = None,
     sock: socket.socket | None = None,
+    proxy_protocol: ProxyProtocolType | None = None,
     loop_factory: Callable[[], asyncio.AbstractEventLoop] | None = None,
 ) -> tuple[dict[str, SMTPResponse], str]:
     """
@@ -204,5 +213,6 @@ def send_sync(
                 cert_bundle=cert_bundle,
                 socket_path=socket_path,
                 sock=sock,
+                proxy_protocol=proxy_protocol,
             )
         )

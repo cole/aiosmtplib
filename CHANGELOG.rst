@@ -1,6 +1,17 @@
 Changelog
 =========
 
+6.1.0 (unreleased)
+------------------
+
+- Feature: support sending an HAProxy PROXY protocol header on connect via a
+  new ``proxy_protocol`` keyword on ``SMTP``, ``SMTP.connect``, ``send`` and
+  ``send_sync``. Pass a ``(source, destination)`` tuple for version 2, or
+  header ``bytes`` encoded with ``aiosmtplib.proxy.encode_proxy_header_v1`` or
+  ``encode_proxy_header_v2``. The header is written before the SMTP greeting is
+  read, and before the TLS handshake when ``use_tls=True``
+
+
 6.0.0
 -----
 

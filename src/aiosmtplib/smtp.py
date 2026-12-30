@@ -47,8 +47,15 @@ from .errors import (
 )
 from .esmtp import encode_esmtp_options, parse_esmtp_extensions
 from .protocol import SMTPProtocol, normalized_message_length
+from .proxy import resolve_proxy_header
 from .response import SMTPResponse
-from .typing import UNSET, SMTPStatus, SMTPTokenGenerator, SocketPathType
+from .typing import (
+    UNSET,
+    ProxyProtocolType,
+    SMTPStatus,
+    SMTPTokenGenerator,
+    SocketPathType,
+)
 
 
 __all__ = ("SMTP", "SMTP_PORT", "SMTP_TLS_PORT", "SMTP_STARTTLS_PORT")
@@ -127,6 +134,7 @@ class SMTP:
         cert_bundle: str | None = None,
         socket_path: SocketPathType | None = None,
         sock: socket.socket | None = None,
+        proxy_protocol: ProxyProtocolType | None = None,
     ) -> None:
         """
         :keyword hostname:  Server name (or IP) to connect to. defaults to "localhost".
@@ -169,6 +177,13 @@ class SMTP:
         :keyword sock: An existing, connected socket object. Not compatible with
             `port`, or `socket_path`. If using TLS or STARTTLS, ``hostname`` is
             required to verify the server certificate.
+        :keyword proxy_protocol: HAProxy PROXY protocol header configuration.
+            Pass a ``(source, destination)`` tuple of ``(address, port)`` tuples
+            to encode and send a version 2 header, or pre-encoded header
+            ``bytes`` as returned by
+            :func:`aiosmtplib.proxy.encode_proxy_header_v1` or
+            :func:`aiosmtplib.proxy.encode_proxy_header_v2`. Sent immediately on
+            connect, before the TLS handshake (if any) and before any SMTP data.
 
         :raises ValueError: mutually exclusive options provided
         """
@@ -193,6 +208,8 @@ class SMTP:
         self.socket_path = socket_path
         self.sock = sock
         self.source_address = source_address
+        self.proxy_protocol = proxy_protocol
+        self._proxy_header: bytes | None = None
 
         self.loop: asyncio.AbstractEventLoop | None = None
         self._connect_lock: asyncio.Lock | None = None
@@ -289,6 +306,7 @@ class SMTP:
         cert_bundle: str | UNSET | None = UNSET,
         socket_path: SocketPathType | UNSET | None = UNSET,
         sock: socket.socket | UNSET | None = UNSET,
+        proxy_protocol: ProxyProtocolType | UNSET | None = UNSET,
     ) -> None:
         """Update our configuration from the kwargs provided.
 
@@ -332,6 +350,8 @@ class SMTP:
             self.socket_path = socket_path
         if sock is not UNSET:
             self.sock = sock
+        if proxy_protocol is not UNSET:
+            self.proxy_protocol = proxy_protocol
 
         try:
             self._validate_config()
@@ -381,6 +401,11 @@ class SMTP:
             raise ValueError(
                 "The hostname param contains prohibited newline characters"
             )
+
+        if self.proxy_protocol is not None:
+            self._proxy_header = resolve_proxy_header(self.proxy_protocol)
+        else:
+            self._proxy_header = None
 
     def _get_default_port(self) -> int:
         """
@@ -434,6 +459,7 @@ class SMTP:
         cert_bundle: str | UNSET | None = UNSET,
         socket_path: SocketPathType | UNSET | None = UNSET,
         sock: socket.socket | UNSET | None = UNSET,
+        proxy_protocol: ProxyProtocolType | UNSET | None = UNSET,
     ) -> SMTPResponse:
         """
         Initialize a connection to the server. Options provided to
@@ -478,6 +504,13 @@ class SMTP:
             `port`, or `socket_path`. Passing a socket object will transfer
             control of it to the asyncio connection, and it will be closed when
             the client disconnects.
+        :keyword proxy_protocol: HAProxy PROXY protocol header configuration.
+            Pass a ``(source, destination)`` tuple of ``(address, port)`` tuples
+            to encode and send a version 2 header, or pre-encoded header
+            ``bytes`` as returned by
+            :func:`aiosmtplib.proxy.encode_proxy_header_v1` or
+            :func:`aiosmtplib.proxy.encode_proxy_header_v2`. Sent immediately on
+            connect, before the TLS handshake (if any) and before any SMTP data.
 
         :raises ValueError: mutually exclusive options provided
         """
@@ -509,6 +542,7 @@ class SMTP:
                 cert_bundle=cert_bundle,
                 socket_path=socket_path,
                 sock=sock,
+                proxy_protocol=proxy_protocol,
                 username=username,
                 password=password,
                 oauth_token_generator=oauth_token_generator,
@@ -535,17 +569,29 @@ class SMTP:
         port = self.port
         hostname = self.hostname
 
+        # When sending a PROXY header with implicit TLS, defer the TLS upgrade
+        # until after the header is on the wire — the spec requires the header
+        # to be sent in plaintext before the TLS handshake.
+        defer_tls = self.use_tls and self._proxy_header is not None
+
         protocol = SMTPProtocol(
-            loop=self.loop, connection_lost_callback=self._on_connection_lost
+            loop=self.loop,
+            connection_lost_callback=self._on_connection_lost,
+            proxy_header=self._proxy_header,
+            defer_tls=defer_tls,
         )
 
         tls_context: ssl.SSLContext | None = None
+        deferred_tls_context: ssl.SSLContext | None = None
         ssl_handshake_timeout: float | None = None
         server_hostname: str | None = None
         if self.use_tls:
-            tls_context = await self._get_tls_context()
-            ssl_handshake_timeout = timeout
-            server_hostname = hostname
+            if defer_tls:
+                deferred_tls_context = await self._get_tls_context()
+            else:
+                tls_context = await self._get_tls_context()
+                ssl_handshake_timeout = timeout
+                server_hostname = hostname
 
         if self.sock is not None:
             connect_coro = self.loop.create_connection(
@@ -592,6 +638,18 @@ class SMTP:
 
         self.protocol = protocol
         self.transport = transport
+
+        if deferred_tls_context is not None:
+            try:
+                self.transport = await protocol.upgrade_transport(
+                    deferred_tls_context,
+                    server_hostname=hostname,
+                    timeout=timeout,
+                )
+            except SMTPTimeoutError as exc:
+                raise SMTPConnectTimeoutError(str(exc)) from exc
+            except SMTPServerDisconnected as exc:
+                raise SMTPConnectError(str(exc)) from exc
 
         try:
             response = await protocol.read_response(timeout=timeout)
