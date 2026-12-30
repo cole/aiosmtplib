@@ -33,7 +33,7 @@ from .smtp import SMTP
 from .typing import SMTPStatus, SMTPTokenGenerator
 
 __title__ = "aiosmtplib"
-__version__ = "6.0.0"
+__version__ = "6.0.1dev0"
 __author__ = "Cole Maclean"
 __license__ = "MIT"
 __copyright__ = "Copyright 2022 Cole Maclean"
