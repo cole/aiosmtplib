@@ -29,6 +29,14 @@ The lower level :class:`aiosmtplib.SMTP` class gives you more control over the S
     .. automethod:: aiosmtplib.SMTP.__init__
 
 
+PROXY Protocol Encoders
+-----------------------
+
+.. autofunction:: aiosmtplib.proxy.encode_proxy_header_v1
+
+.. autofunction:: aiosmtplib.proxy.encode_proxy_header_v2
+
+
 Server Responses
 ----------------
 

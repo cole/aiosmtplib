@@ -1,11 +1,15 @@
 import enum
 import os
 from collections.abc import Awaitable, Callable
+from ipaddress import IPv4Address, IPv6Address
 
 from .compat import sentinel
 
 
 __all__ = (
+    "ProxyAddress",
+    "ProxyAddresses",
+    "ProxyProtocolType",
     "SMTPStatus",
     "SMTPTokenGenerator",
     "SocketPathType",
@@ -15,6 +19,13 @@ __all__ = (
 SMTPTokenGenerator = Callable[[], Awaitable[str]]
 
 SocketPathType = str | bytes | os.PathLike[str]
+
+ProxyAddress = (
+    tuple[str | IPv4Address | IPv6Address, int]
+    | tuple[str | IPv6Address, int, int, int]
+)
+ProxyAddresses = tuple[ProxyAddress, ProxyAddress]
+ProxyProtocolType = ProxyAddresses | bytes
 
 # Default for kwargs where None is a meaningful value
 UNSET = sentinel("UNSET")

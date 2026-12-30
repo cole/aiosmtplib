@@ -141,6 +141,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         self,
         loop: asyncio.AbstractEventLoop | None = None,
         connection_lost_callback: Callable[["SMTPProtocol"], None] | None = None,
+        proxy_header: bytes | None = None,
+        defer_tls: bool = False,
     ) -> None:
         super().__init__(loop=loop)
         self._over_ssl = False
@@ -158,6 +160,8 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         self._command_lock: asyncio.Lock | None = None
         self._quit_sent = False
         self._connection_lost_callback = connection_lost_callback
+        self._proxy_header = proxy_header
+        self._defer_tls = defer_tls
 
     @property
     def is_connected(self) -> bool:
@@ -174,8 +178,12 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
         self._command_lock = asyncio.Lock()
         self._quit_sent = False
         # The server's greeting is expected immediately after connecting, and
-        # may arrive before read_response() is awaited, so arm the flag now.
-        self._response_pending = True
+        # may arrive before read_response() is awaited, so arm the flag now
+        # unless TLS negotiation is deferred until after a PROXY header.
+        self._response_pending = not self._defer_tls
+
+        if self._proxy_header is not None:
+            cast(asyncio.WriteTransport, self.transport).write(self._proxy_header)
 
     def connection_lost(self, exc: Exception | None) -> None:
         super().connection_lost(exc)
@@ -516,43 +524,56 @@ class SMTPProtocol(FlowControlMixin, asyncio.BaseProtocol):
             if response.code != SMTPStatus.ready:
                 raise SMTPResponseException(response.code, response.message)
 
-            # Check for disconnect after response
-            if self.transport is None or self.transport.is_closing():
-                raise SMTPServerDisconnected("Connection lost")
-
-            # STARTTLS injection defense (RFC 3207 section 4.2): a compliant
-            # server sends nothing after its 220 reply until TLS is negotiated.
-            # Any bytes still buffered here are plaintext a MITM may have
-            # injected; discard them so they cannot be misread as part of the
-            # encrypted session once the handshake completes.
-            self._clear_response_buffer()
-
-            try:
-                tls_transport = await self._loop.start_tls(
-                    cast(asyncio.WriteTransport, self.transport),
-                    self,
-                    tls_context,
-                    server_side=False,
-                    server_hostname=server_hostname,
-                    ssl_handshake_timeout=timeout,
-                )
-            except TimeoutError as exc:
-                raise SMTPTimeoutError("Timed out while upgrading transport") from exc
-            # SSLProtocol only raises ConnectionAbortedError on timeout
-            except ConnectionAbortedError as exc:
-                raise SMTPTimeoutError(
-                    "Connection aborted while upgrading transport"
-                ) from exc
-            except ssl.SSLError as exc:
-                raise SMTPConnectError(
-                    f"Error upgrading connection to TLS: {exc}"
-                ) from exc
-            except ConnectionError as exc:
-                raise SMTPServerDisconnected(
-                    "Connection reset while upgrading transport"
-                ) from exc
-
-            self.transport = tls_transport
-            self._over_ssl = True
+            await self.upgrade_transport(
+                tls_context, server_hostname=server_hostname, timeout=timeout
+            )
 
         return response
+
+    async def upgrade_transport(
+        self,
+        tls_context: ssl.SSLContext,
+        server_hostname: str | None = None,
+        timeout: float | None = None,
+    ) -> asyncio.BaseTransport | None:
+        """
+        Upgrade our transport to TLS, and return the new transport.
+        """
+        if self.transport is None or self.transport.is_closing():
+            raise SMTPServerDisconnected("Connection lost")
+
+        # STARTTLS / deferred-TLS injection defense (RFC 3207 section 4.2):
+        # discard any plaintext bytes buffered before the TLS handshake so they
+        # cannot be misread as part of the encrypted session once TLS starts.
+        self._clear_response_buffer()
+        if self._defer_tls:
+            self._defer_tls = False
+            self._response_pending = True
+
+        try:
+            tls_transport = await self._loop.start_tls(
+                cast(asyncio.WriteTransport, self.transport),
+                self,
+                tls_context,
+                server_side=False,
+                server_hostname=server_hostname,
+                ssl_handshake_timeout=timeout,
+            )
+        except TimeoutError as exc:
+            raise SMTPTimeoutError("Timed out while upgrading transport") from exc
+        # SSLProtocol only raises ConnectionAbortedError on timeout
+        except ConnectionAbortedError as exc:
+            raise SMTPTimeoutError(
+                "Connection aborted while upgrading transport"
+            ) from exc
+        except ssl.SSLError as exc:
+            raise SMTPConnectError(f"Error upgrading connection to TLS: {exc}") from exc
+        except ConnectionError as exc:
+            raise SMTPServerDisconnected(
+                "Connection reset while upgrading transport"
+            ) from exc
+
+        self.transport = tls_transport
+        self._over_ssl = True
+
+        return tls_transport

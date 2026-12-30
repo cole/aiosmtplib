@@ -5,8 +5,10 @@ import email.message
 import pathlib
 import socket
 import ssl
+from ipaddress import IPv4Address, IPv6Address
 
 import aiosmtplib
+from aiosmtplib.proxy import encode_proxy_header_v1, encode_proxy_header_v2
 
 
 async def send_str() -> None:
@@ -41,6 +43,7 @@ async def send_all_options() -> None:
         cert_bundle="test",
         socket_path=pathlib.PurePath("/tmp/foo"),
         sock=socket.socket(),
+        proxy_protocol=(("192.0.2.1", 51234), ("203.0.113.5", 25)),
     )
 
 
@@ -67,6 +70,7 @@ def send_sync_all_options() -> None:
         cert_bundle="test",
         socket_path=pathlib.PurePath("/tmp/foo"),
         sock=socket.socket(),
+        proxy_protocol=(("192.0.2.1", 51234), ("203.0.113.5", 25)),
         loop_factory=asyncio.new_event_loop,
     )
 
@@ -75,3 +79,20 @@ async def send_message_async_context_manager() -> None:
     message = email.message.EmailMessage()
     async with aiosmtplib.SMTP(hostname="smtp.example.com") as smtp:
         await smtp.send_message(message)
+
+
+async def proxy_protocol_variants() -> None:
+    v1_header: bytes = encode_proxy_header_v1(
+        (IPv4Address("192.0.2.1"), 51234),
+        ("203.0.113.5", 25),
+    )
+    v2_header: bytes = encode_proxy_header_v2(
+        ("::1", 51234, 0, 0),
+        (IPv6Address("::1"), 25, 0, 0),
+        tlvs=b"\x05\x00\x04abcd",
+    )
+    client = aiosmtplib.SMTP(proxy_protocol=v1_header)
+    await client.connect(proxy_protocol=v2_header)
+    await client.connect(
+        proxy_protocol=(("::1", 51234, 0, 0), ("::1", 25, 0, 0)),
+    )

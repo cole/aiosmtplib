@@ -7,6 +7,7 @@ import gc
 import os
 import socket
 import ssl
+from typing import Any
 
 import pytest
 from hypothesis import example, given
@@ -28,7 +29,7 @@ from aiosmtplib.protocol import (
 )
 
 from .conftest import ConnectProtocol
-from .driver import ProtocolDriver
+from .driver import FakeTransport, ProtocolDriver
 
 
 async def test_protocol_connect(hostname: str, echo_server_port: int) -> None:
@@ -1200,3 +1201,56 @@ async def test_protocol_data_command_terminator_splits_full_chunk(
 
     assert driver.transport.writes[1:] == [message, b".\r\n"]
     assert all(len(chunk) <= DATA_CHUNK_SIZE for chunk in driver.transport.writes[1:])
+
+
+async def test_protocol_writes_proxy_header_on_connection_made() -> None:
+    header = b"PROXY TCP4 192.0.2.1 203.0.113.5 51234 25\r\n"
+    protocol = SMTPProtocol(proxy_header=header)
+    transport = FakeTransport(protocol)
+
+    protocol.connection_made(transport)
+
+    assert transport.writes == [header]
+    assert protocol._response_pending
+
+
+async def test_protocol_no_writes_without_proxy_header() -> None:
+    protocol = SMTPProtocol()
+    transport = FakeTransport(protocol)
+
+    protocol.connection_made(transport)
+
+    assert transport.writes == []
+
+
+async def test_protocol_defer_tls_ignores_pre_tls_plaintext(
+    client_tls_context: ssl.SSLContext,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    header = b"PROXY TCP4 192.0.2.1 203.0.113.5 51234 465\r\n"
+    protocol = SMTPProtocol(proxy_header=header, defer_tls=True)
+    transport = FakeTransport(protocol)
+    protocol.connection_made(transport)
+
+    assert transport.writes == [header]
+    assert not protocol._response_pending
+
+    # Plaintext injected before TLS negotiation must be dropped.
+    protocol.data_received(b"220 injected plaintext greeting\r\n")
+    assert protocol._response_waiter is not None
+    assert not protocol._response_waiter.done()
+    assert protocol._buffer == bytearray()
+
+    async def fake_start_tls(
+        raw_transport: asyncio.BaseTransport, *args: Any, **kwargs: Any
+    ) -> asyncio.BaseTransport:
+        protocol.data_received(b"220 encrypted greeting\r\n")
+        return raw_transport
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "start_tls", fake_start_tls)
+
+    await protocol.upgrade_transport(client_tls_context, server_hostname="localhost")
+    greeting = await protocol.read_response(timeout=1.0)
+    assert greeting.code == 220
+    assert greeting.message == "encrypted greeting"
+    assert protocol._over_ssl
