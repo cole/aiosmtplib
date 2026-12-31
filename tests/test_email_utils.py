@@ -233,6 +233,35 @@ def test_has_non_ascii_addresses_compat32() -> None:
     assert not has_non_ascii_addresses(message)
 
 
+@pytest.mark.parametrize("utf8", (False, True))
+@pytest.mark.parametrize("cte_type", ("7bit", "8bit"))
+def test_flatten_message_uses_message_policy(utf8: bool, cte_type: str) -> None:
+    unsubscribe = f"<https://example.com/unsubscribe?token={'a1b2c3d4' * 10}>"
+    message = EmailMessage(policy=email.policy.default.clone(max_line_length=998))
+    message["List-Unsubscribe"] = unsubscribe
+    message.set_content("ålice")
+
+    flat_message = flatten_message(message, utf8=utf8, cte_type=cte_type)
+
+    assert f"List-Unsubscribe: {unsubscribe}\r\n".encode() in flat_message
+    assert flat_message.isascii() is (cte_type == "7bit")
+    assert flat_message.count(b"\n") == flat_message.count(b"\r\n")
+
+
+def test_flatten_message_utf8_policy_without_server_support() -> None:
+    message = EmailMessage(policy=email.policy.SMTPUTF8)
+    message["Subject"] = "ålice"
+
+    assert flatten_message(message).startswith(b"Subject: =?utf-8?")
+
+
+def test_flatten_message_with_compat32_policy() -> None:
+    message = EmailMessage(policy=email.policy.compat32)
+    message["Subject"] = "Hello"
+
+    assert flatten_message(message) == b"Subject: Hello\r\n\r\n"
+
+
 @pytest.mark.parametrize("message_class", (Message, EmailMessage))
 def test_flatten_message_does_not_mangle_from_lines(
     message_class: type[EmailMessage] | type[Message],

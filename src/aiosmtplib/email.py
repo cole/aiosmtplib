@@ -91,10 +91,12 @@ def flatten_message(
 
     with io.BytesIO() as messageio:
         if isinstance(message_copy, email.message.EmailMessage):
-            policy = email.policy.SMTPUTF8 if utf8 else email.policy.SMTP
-
-            if cte_type != "8bit":
-                policy = policy.clone(cte_type=cte_type)
+            policy = message_copy.policy
+            if not isinstance(policy, email.policy.EmailPolicy):
+                policy = email.policy.SMTP
+            # Keep the message's own settings (e.g. max_line_length), apart from
+            # those that depend on the server
+            policy = policy.clone(linesep="\r\n", utf8=utf8, cte_type=cte_type)
 
             generator = email.generator.BytesGenerator(messageio, policy=policy)
             generator.flatten(message_copy)
