@@ -1,6 +1,14 @@
 Changelog
 =========
 
+6.0.1
+-----
+
+- Bugfix: ``send_message`` and ``send`` now respect the policy of an ``EmailMessage``
+  (e.g. ``max_line_length``), matching ``smtplib``. Previously, a long URL in a header
+  such as ``List-Unsubscribe`` was always sent as an encoded word
+
+
 6.0.0
 -----
 
